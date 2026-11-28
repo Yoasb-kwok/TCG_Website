@@ -578,7 +578,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                 className="mb-0"
               />
             )}
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className={styles.shelf}>
               {shelf.map((product, index) => {
                 const variant = product.variants.find((item) => item.stock > 0) ?? product.variants[0];
                 const image = product.images[0];
@@ -591,7 +591,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                   .filter(Boolean)
                   .join(" · ");
                 return (
-                  <li key={product.id}>
+                  <li key={product.id} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => addProduct(product)}
@@ -599,22 +599,24 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                       data-oos={stock <= 0 ? "true" : undefined}
                       className={cn(
                         styles.tile,
-                        "flex h-full w-full flex-col gap-2 rounded-[20px] border border-[rgba(222,214,203,0.7)] p-4 text-left shadow-[0_10px_14px_rgba(74,44,22,0.1)]",
+                        "flex h-full w-full min-w-0 flex-col gap-1.5 rounded-[20px] border border-[rgba(222,214,203,0.7)] p-2.5 text-left shadow-[0_10px_14px_rgba(74,44,22,0.1)]",
                         stock <= 0 && styles.oos,
                         addedId === product.id && styles.added,
                       )}
                       style={{ backgroundColor: posPastel(index) }}
                     >
-                      <span className="relative flex h-[118px] items-center justify-center overflow-hidden rounded-[14px] bg-[#faf8f3]">
+                      <span className={cn(styles.art, "relative block overflow-hidden rounded-[14px] bg-[#faf8f3]")}>
                         {image ? (
-                          <Image src={image.url} alt="" fill className="object-contain p-2" sizes="236px" unoptimized />
+                          <Image src={image.url} alt="" fill className="object-contain p-1.5" sizes="160px" unoptimized />
                         ) : (
-                          <span className="text-[26px] font-bold text-[#706c68]">TCG</span>
+                          <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tracking-wide text-[#b7b1a8]" aria-hidden>
+                            TCG
+                          </span>
                         )}
                       </span>
-                      <span className="line-clamp-2 text-[15px] font-bold text-[#171514]">{product.name}</span>
-                      <span className="text-[13px] text-[#706c68]">{meta}</span>
-                      <span className="text-[18px] font-bold text-[#171514]">
+                      <span className="line-clamp-2 text-[14px] font-bold leading-snug text-[#171514]">{product.name}</span>
+                      <span className="line-clamp-2 text-[12px] leading-snug text-[#706c68]">{meta}</span>
+                      <span className="mt-auto pt-0.5 text-[16px] font-bold text-[#171514]">
                         {variant && variant.price > 0 ? formatPrice(variant.price) : "未定價"}
                       </span>
                     </button>
@@ -622,7 +624,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                 );
               })}
               {shelf.length === 0 && (
-                <li className="px-2 py-8 text-[14px] text-[#706c68] sm:col-span-2 xl:col-span-3">
+                <li className="col-span-full px-2 py-8 text-[14px] text-[#706c68]">
                   找不到貨品，可以用下面手動加一項。
                 </li>
               )}
