@@ -211,7 +211,7 @@ export function CatalogManager() {
           </Button>
         </form>
         <p className="mt-2 text-xs text-muted-foreground">{cardTotal} 張</p>
-        <div className="mt-2 overflow-x-auto rounded-xl border border-border">
+        <div className="mt-2 overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="border-b border-border text-muted-foreground">
               <tr>

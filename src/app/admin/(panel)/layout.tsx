@@ -1,4 +1,5 @@
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { MERCHANT_SHELL_CLASS, MERCHANT_WALLPAPER_CLASS } from "@/lib/merchant-chrome";
 import { TaxonomyProvider } from "@/providers/taxonomy-provider";
 
 export default function AdminPanelLayout({
@@ -8,9 +9,10 @@ export default function AdminPanelLayout({
 }) {
   return (
     <TaxonomyProvider>
-      <div className="flex min-h-screen bg-background text-foreground">
+      <div className={MERCHANT_SHELL_CLASS}>
+        <div className={MERCHANT_WALLPAPER_CLASS} aria-hidden />
         <AdminSidebar />
-        <div className="min-w-0 flex-1 overflow-auto">{children}</div>
+        <div className="relative z-10 min-w-0 flex-1 overflow-auto">{children}</div>
       </div>
     </TaxonomyProvider>
   );

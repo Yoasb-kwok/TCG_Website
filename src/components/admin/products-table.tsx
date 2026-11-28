@@ -294,7 +294,7 @@ export function ProductsTable() {
         <p className="text-sm text-amber-400/90">{message}</p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b border-border bg-card text-left text-muted-foreground">
             <tr>
