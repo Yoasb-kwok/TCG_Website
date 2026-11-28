@@ -10,26 +10,28 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { PRODUCT_TYPES } from "@/lib/constants";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
-import { STOREFRONT_MAX_PRICE, type FilterState } from "@/lib/storefront-query";
-import type { ProductSort, ProductType } from "@/lib/types";
-import { SEARCH_BAR_SELECT_CLASS } from "@/lib/search-bar-styles";
+import {
+  buildStorefrontFilterOptions,
+  selectStorefrontSetCode,
+} from "@/lib/storefront-filters";
+import {
+  STOREFRONT_MAX_PRICE,
+  STOREFRONT_SORT_OPTIONS,
+  type FilterState,
+} from "@/lib/storefront-query";
+import type { ProductSort, ProductsResponse } from "@/lib/types";
 
 export type { FilterState };
 
 interface FilterPanelProps {
   filters: FilterState;
   onChange: (filters: FilterState) => void;
-  availableFilters: {
-    cardSets: string[];
-    rarities: string[];
-    pokemonTypes: string[];
-    setCodes: string[];
-    rarityTiers: string[];
-  };
+  availableFilters: ProductsResponse["filters"];
   maxPrice?: number;
   showSort?: boolean;
+  /** Keeps the desktop column and the mobile sheet from sharing checkbox ids. */
+  idPrefix?: string;
 }
 
 function FrameTrigger({ children }: { children: React.ReactNode }) {
@@ -48,72 +50,95 @@ function FrameTrigger({ children }: { children: React.ReactNode }) {
   );
 }
 
+function FilterCheck({
+  id,
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onCheckedChange: () => void;
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        className="mt-0.5"
+      />
+      <Label htmlFor={id} className="text-sm leading-snug text-trtcg-ink">
+        {label}
+      </Label>
+    </div>
+  );
+}
+
 export function FilterPanel({
   filters,
   onChange,
   availableFilters,
   maxPrice = STOREFRONT_MAX_PRICE,
   showSort = true,
+  idPrefix = "filter",
 }: FilterPanelProps) {
+  const fieldId = (name: string) => `${idPrefix}-${name}`;
   const { grouped } = usePublicTaxonomy();
-  const setSeriesOptions = grouped.SET_CODE;
-  const rarityTierOptions = grouped.RARITY;
-  const productTypeOptions = (
-    grouped.PRODUCT_TYPE.length > 0
-      ? grouped.PRODUCT_TYPE
-      : PRODUCT_TYPES.map((t) => ({
-          value: t.value,
-          label: t.label,
-          active: true,
-        }))
-  ).filter((t) => t.active !== false);
+  const options = buildStorefrontFilterOptions(availableFilters, {
+    productTypes: grouped.PRODUCT_TYPE,
+    setCodes: grouped.SET_CODE,
+    rarities: grouped.RARITY,
+    pokemonAttributes: grouped.POKEMON_ATTRIBUTE,
+  });
 
-  const toggleArray = <T extends string>(
+  const toggleArray = (
     key: keyof Pick<
       FilterState,
-      "types" | "rarities" | "cardSets" | "pokemonTypes" | "setCodes" | "rarityTiers"
+      "types" | "rarities" | "cardSets" | "pokemonTypes" | "rarityTiers" | "languages"
     >,
-    value: T,
+    value: string,
   ) => {
-    const current = filters[key] as T[];
+    const current = filters[key];
     const next = current.includes(value)
-      ? current.filter((v) => v !== value)
+      ? current.filter((item) => item !== value)
       : [...current, value];
     onChange({ ...filters, [key]: next });
   };
 
-  const hasSetCode = (code: string) =>
-    availableFilters.setCodes.length === 0 ||
-    availableFilters.setCodes.includes(code);
-
-  const hasRarityTier = (tier: string) =>
-    availableFilters.rarityTiers.length === 0 ||
-    availableFilters.rarityTiers.includes(tier);
+  const openByDefault = [
+    ...(options.types.length ? ["format"] : []),
+    ...(!options.types.length ? ["price"] : []),
+  ];
 
   return (
     <aside className="flex w-full flex-col gap-6 rounded-[16px] bg-white p-6 xl:w-[248px]">
       <h2 className="text-[20px] font-medium leading-[1.45] text-trtcg-ink">篩選</h2>
 
-      {showSort ? <div className="space-y-2">
-        <Label className="text-xs text-muted-foreground">排序</Label>
-        <select
-          value={filters.sort}
-          onChange={(e) =>
-            onChange({ ...filters, sort: e.target.value as ProductSort })
-          }
-          className={SEARCH_BAR_SELECT_CLASS}
-        >
-          <option value="newest">最新上架</option>
-          <option value="setCode">系列編號 (M3→M1L…)</option>
-          <option value="rarityTier">稀有度 (MUR→R…)</option>
-          <option value="priceAsc">價格由低至高</option>
-          <option value="priceDesc">價格由高至低</option>
-        </select>
-      </div> : null}
+      {showSort ? (
+        <label className="flex flex-col gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
+          排序
+          <select
+            aria-label="排序"
+            value={filters.sort}
+            onChange={(event) =>
+              onChange({ ...filters, sort: event.target.value as ProductSort })
+            }
+            className="h-10 w-full rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-medium text-trtcg-ink"
+          >
+            {STOREFRONT_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
 
       <label className="flex items-center gap-2 text-[13px] leading-[1.6] text-trtcg-ink">
         <input
-          id="in-stock"
+          id={fieldId("in-stock")}
           type="checkbox"
           checked={filters.inStock}
           onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
@@ -122,50 +147,63 @@ export function FilterPanel({
         只顯示有貨
       </label>
 
-      <Accordion className="gap-6">
-        <AccordionItem value="setCode" className="border-t border-trtcg-gold/55 pt-6">
-          <FrameTrigger>系列編號</FrameTrigger>
-          <AccordionContent className="max-h-48 space-y-2 overflow-y-auto">
-            {setSeriesOptions.map(({ value, label, id }) => (
-              <div key={id} className="flex items-center gap-2">
-                <Checkbox
-                  id={`setCode-${value}`}
-                  checked={filters.setCodes.includes(value)}
-                  disabled={!hasSetCode(value)}
-                  onCheckedChange={() => toggleArray("setCodes", value)}
-                />
-                <Label
-                  htmlFor={`setCode-${value}`}
-                  className={`text-sm ${hasSetCode(value) ? "text-trtcg-ink" : "text-muted-foreground/50"}`}
-                >
-                  {label}
-                </Label>
-              </div>
-            ))}
-          </AccordionContent>
-        </AccordionItem>
+      <Accordion multiple defaultValue={openByDefault} className="gap-6">
+        {options.types.length > 0 ? (
+          <AccordionItem value="format" className="border-t border-trtcg-gold/55 pt-6">
+            <FrameTrigger>格式</FrameTrigger>
+            <AccordionContent className="space-y-3">
+              {options.types.map((option) => (
+                <div key={option.value} className="space-y-2">
+                  <FilterCheck
+                    id={fieldId(`type-${option.value}`)}
+                    label={option.label}
+                    checked={filters.types.includes(option.value)}
+                    onCheckedChange={() => toggleArray("types", option.value)}
+                  />
+                  {option.value === "SINGLE" && options.setCodes.length > 0 ? (
+                    <div
+                      className={`ml-6 flex flex-col gap-2 border-l border-trtcg-line pl-3 ${
+                        options.setCodes.length > 8 ? "max-h-52 overflow-y-auto" : ""
+                      }`}
+                    >
+                      {options.setCodes.map((set) => (
+                        <FilterCheck
+                          key={set.value}
+                          id={fieldId(`setCode-${set.value}`)}
+                          label={set.label}
+                          checked={filters.setCodes.includes(set.value)}
+                          onCheckedChange={() =>
+                            onChange({
+                              ...filters,
+                              ...selectStorefrontSetCode(filters, set.value),
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </AccordionContent>
+          </AccordionItem>
+        ) : null}
 
-        <AccordionItem value="rarityTier" className="border-t border-trtcg-gold/55 pt-6">
-          <FrameTrigger>稀有度分類</FrameTrigger>
-          <AccordionContent className="max-h-56 space-y-2 overflow-y-auto">
-            {rarityTierOptions.map(({ value, label, id }) => (
-              <div key={id} className="flex items-center gap-2">
-                <Checkbox
-                  id={`tier-${value}`}
-                  checked={filters.rarityTiers.includes(value)}
-                  disabled={!hasRarityTier(value)}
-                  onCheckedChange={() => toggleArray("rarityTiers", value)}
+        {options.rarityTiers.length > 0 ? (
+          <AccordionItem value="rarityTier" className="border-t border-trtcg-gold/55 pt-6">
+            <FrameTrigger>稀有度分類</FrameTrigger>
+            <AccordionContent className="max-h-56 space-y-2 overflow-y-auto">
+              {options.rarityTiers.map((option) => (
+                <FilterCheck
+                  key={option.value}
+                  id={fieldId(`tier-${option.value}`)}
+                  label={option.label}
+                  checked={filters.rarityTiers.includes(option.value)}
+                  onCheckedChange={() => toggleArray("rarityTiers", option.value)}
                 />
-                <Label
-                  htmlFor={`tier-${value}`}
-                  className={`text-sm ${hasRarityTier(value) ? "text-trtcg-ink" : "text-muted-foreground/50"}`}
-                >
-                  {label}
-                </Label>
-              </div>
-            ))}
-          </AccordionContent>
-        </AccordionItem>
+              ))}
+            </AccordionContent>
+          </AccordionItem>
+        ) : null}
 
         <AccordionItem value="price" className="border-t border-trtcg-gold/55 pt-6">
           <FrameTrigger>價格 (HKD)</FrameTrigger>
@@ -186,64 +224,39 @@ export function FilterPanel({
           </AccordionContent>
         </AccordionItem>
 
-        <AccordionItem value="type" className="border-t border-trtcg-gold/55 pt-6">
-          <FrameTrigger>類型</FrameTrigger>
-          <AccordionContent className="space-y-2">
-            {productTypeOptions.map((t) => (
-              <div key={t.value} className="flex items-center gap-2">
-                <Checkbox
-                  id={`type-${t.value}`}
-                  checked={filters.types.includes(t.value as ProductType)}
-                  onCheckedChange={() =>
-                    toggleArray("types", t.value as ProductType)
-                  }
-                />
-                <Label
-                  htmlFor={`type-${t.value}`}
-                  className="text-sm text-trtcg-ink"
-                >
-                  {t.label}
-                </Label>
-              </div>
-            ))}
-          </AccordionContent>
-        </AccordionItem>
-
-        <AccordionItem value="set" className="border-t border-trtcg-gold/55 pt-6">
-          <FrameTrigger>系列名稱</FrameTrigger>
-            <AccordionContent className="max-h-48 space-y-2 overflow-y-auto">
-              {availableFilters.cardSets.map((set) => (
-                <div key={set} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`set-${set}`}
-                    checked={filters.cardSets.includes(set)}
-                    onCheckedChange={() => toggleArray("cardSets", set)}
-                  />
-                  <Label htmlFor={`set-${set}`} className="text-sm text-trtcg-ink">
-                    {set}
-                  </Label>
-                </div>
-              ))}
-          </AccordionContent>
-        </AccordionItem>
-
-        <AccordionItem value="ptype" className="border-t border-trtcg-gold/55 pt-6">
-          <FrameTrigger>屬性</FrameTrigger>
+        {options.pokemonTypes.length > 0 ? (
+          <AccordionItem value="ptype" className="border-t border-trtcg-gold/55 pt-6">
+            <FrameTrigger>屬性</FrameTrigger>
             <AccordionContent className="space-y-2">
-              {availableFilters.pokemonTypes.map((pt) => (
-                <div key={pt} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`pt-${pt}`}
-                    checked={filters.pokemonTypes.includes(pt)}
-                    onCheckedChange={() => toggleArray("pokemonTypes", pt)}
-                  />
-                  <Label htmlFor={`pt-${pt}`} className="text-sm text-trtcg-ink">
-                    {pt}
-                  </Label>
-                </div>
+              {options.pokemonTypes.map((option) => (
+                <FilterCheck
+                  key={option.value}
+                  id={fieldId(`pt-${option.value}`)}
+                  label={option.label}
+                  checked={filters.pokemonTypes.includes(option.value)}
+                  onCheckedChange={() => toggleArray("pokemonTypes", option.value)}
+                />
               ))}
             </AccordionContent>
-        </AccordionItem>
+          </AccordionItem>
+        ) : null}
+
+        {options.languages.length > 0 ? (
+          <AccordionItem value="language" className="border-t border-trtcg-gold/55 pt-6">
+            <FrameTrigger>語言</FrameTrigger>
+            <AccordionContent className="space-y-2">
+              {options.languages.map((option) => (
+                <FilterCheck
+                  key={option.value}
+                  id={fieldId(`lang-${option.value}`)}
+                  label={option.label}
+                  checked={filters.languages.includes(option.value)}
+                  onCheckedChange={() => toggleArray("languages", option.value)}
+                />
+              ))}
+            </AccordionContent>
+          </AccordionItem>
+        ) : null}
       </Accordion>
     </aside>
   );

@@ -2,7 +2,7 @@ import { MarketplaceShell } from "@/components/marketplace/marketplace-shell";
 import { CATALOG_FRAME_PRODUCTS, isGenericDemoCatalog } from "@/lib/catalog-frame";
 import { getProducts } from "@/lib/products";
 import {
-  DEFAULT_STOREFRONT_FILTERS,
+  filtersFromSearchParams,
   productFiltersFromSearchParams,
   recordToURLSearchParams,
   storefrontRequestParams,
@@ -52,11 +52,8 @@ export default async function ProductsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const raw = await searchParams;
-  const request = storefrontRequestParams(
-    recordToURLSearchParams(raw),
-    DEFAULT_STOREFRONT_FILTERS,
-    1,
-  );
+  const url = recordToURLSearchParams(raw);
+  const request = storefrontRequestParams(url, filtersFromSearchParams(url), 1);
   const initialKey = request.toString();
   const loaded = toClientCatalog(
     await getProducts(productFiltersFromSearchParams(request)),
