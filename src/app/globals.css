@@ -3,7 +3,9 @@
 @import "shadcn/tailwind.css";
 @import "../styles/foundations.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Merchant admin reuses the light POS field, so dark utilities must not paint
+   light text onto that cream paper. POS itself stays on the plain .dark rule. */
+@custom-variant dark (&:is(.dark *):not(:is(.merchant-canvas, .merchant-canvas *)));
 
 @theme inline {
   --color-background: var(--background);
@@ -244,6 +246,45 @@
      artwork's aspect ratio. Opacity matches the POS Figma field (32%). */
   background-size: 940px 1670px;
   opacity: 0.32;
+}
+
+/* Same Soft field as POS. Pin the light destructive step, and darken pastel
+   status text that was only readable on the old dark admin field. */
+.merchant-canvas {
+  --destructive: oklch(0.577 0.245 27.325);
+}
+
+.merchant-canvas :where(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]) {
+  background-color: #fff;
+  color: #171514;
+}
+
+.merchant-canvas :where(.text-red-400),
+.merchant-canvas :where(.hover\:text-red-400:hover) {
+  color: #b91c1c;
+}
+
+.merchant-canvas :where(.text-emerald-400) {
+  color: #047857;
+}
+
+.merchant-canvas :where(.text-green-400) {
+  color: #15803d;
+}
+
+.merchant-canvas :where(.text-amber-400),
+.merchant-canvas :where(.text-amber-400\/90),
+.merchant-canvas :where(.text-amber-200) {
+  color: #92400e;
+}
+
+.merchant-canvas :where(.text-pink-400),
+.merchant-canvas :where(.hover\:text-pink-300:hover) {
+  color: #9d174d;
+}
+
+.merchant-canvas :where(.text-blue-100) {
+  color: #1e3a8a;
 }
 
 .pos-scoreboard header > div button {

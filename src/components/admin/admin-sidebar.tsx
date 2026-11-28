@@ -37,7 +37,7 @@ export function AdminSidebar() {
   const onPos = pathname === "/pos" || pathname.startsWith("/pos/");
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-card">
+    <aside className="relative z-10 flex w-56 shrink-0 flex-col border-r border-border bg-card">
       <div className="border-b border-border p-4">
         <p className="text-xs font-semibold text-pink-400">商家後台</p>
         <p className="text-sm font-semibold text-foreground">{SITE_BRAND}</p>

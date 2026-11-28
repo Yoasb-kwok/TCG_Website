@@ -87,7 +87,7 @@ export function AccountsTable() {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full text-sm">
           <thead className="border-b border-border bg-card text-left text-muted-foreground">
             <tr>

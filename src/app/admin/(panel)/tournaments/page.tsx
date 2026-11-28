@@ -111,7 +111,7 @@ export default function AdminTournamentsPage() {
               required
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div>
@@ -119,7 +119,7 @@ export default function AdminTournamentsPage() {
             <Input
               value={form.format}
               onChange={(e) => setForm({ ...form, format: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div>
@@ -128,7 +128,7 @@ export default function AdminTournamentsPage() {
               type="number"
               value={form.maxPlayers}
               onChange={(e) => setForm({ ...form, maxPlayers: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div>
@@ -137,7 +137,7 @@ export default function AdminTournamentsPage() {
               type="number"
               value={form.entryFee}
               onChange={(e) => setForm({ ...form, entryFee: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div>
@@ -145,7 +145,7 @@ export default function AdminTournamentsPage() {
             <Input
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div>
@@ -155,7 +155,7 @@ export default function AdminTournamentsPage() {
               required
               value={form.startsAt}
               onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div>
@@ -167,7 +167,7 @@ export default function AdminTournamentsPage() {
               onChange={(e) =>
                 setForm({ ...form, registrationDeadline: e.target.value })
               }
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <div className="sm:col-span-2">
@@ -175,7 +175,7 @@ export default function AdminTournamentsPage() {
             <Input
               value={form.prizePool}
               onChange={(e) => setForm({ ...form, prizePool: e.target.value })}
-              className="mt-1 border-border bg-black text-foreground"
+              className="mt-1 border-border bg-white text-gray-900"
             />
           </div>
           <Button type="submit" className="sm:col-span-2 bg-primary text-primary-foreground">
