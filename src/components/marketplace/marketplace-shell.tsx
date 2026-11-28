@@ -21,8 +21,12 @@ import type { ProductSort } from "@/lib/types";
 import { catalogGame } from "@/lib/games";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
 import {
-  DEFAULT_STOREFRONT_FILTERS,
+  STOREFRONT_SORT_OPTIONS,
+  applyCategoryFilters,
   catalogForRequest,
+  categoryFilterKey,
+  filtersFromSearchParams,
+  searchParamsWithFilters,
   storefrontRequestParams,
   type FilterState,
 } from "@/lib/storefront-query";
@@ -37,10 +41,18 @@ export function MarketplaceShell({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [filters, setFilters] = useState<FilterState>(DEFAULT_STOREFRONT_FILTERS);
+  const categoryKey = categoryFilterKey(searchParams);
+  const [filters, setFilters] = useState<FilterState>(() => filtersFromSearchParams(searchParams));
   const [page, setPage] = useState(1);
   const urlKey = searchParams.toString();
   const [trackedUrl, setTrackedUrl] = useState(urlKey);
+  const [trackedCategory, setTrackedCategory] = useState(categoryKey);
+  const categoryChanged = trackedCategory !== categoryKey;
+  if (categoryChanged) {
+    setTrackedCategory(categoryKey);
+    setFilters(applyCategoryFilters(filters, searchParams));
+    setPage(1);
+  }
   const [result, setResult] = useState<{ key: string; data: ProductsResponse }>({
     key: initialKey,
     data: initialData,
@@ -52,8 +64,9 @@ export function MarketplaceShell({
     setPage(1);
   }
 
-  const currentPage = urlChanged ? 1 : page;
-  const activeKey = storefrontRequestParams(searchParams, filters, currentPage).toString();
+  const currentPage = urlChanged || categoryChanged ? 1 : page;
+  const activeFilters = categoryChanged ? applyCategoryFilters(filters, searchParams) : filters;
+  const activeKey = storefrontRequestParams(searchParams, activeFilters, currentPage).toString();
   const serverMatch = activeKey === initialKey ? { key: initialKey, data: initialData } : null;
   const shown = catalogForRequest(serverMatch ?? result, activeKey);
   const catalogReady = shown !== null;
@@ -86,6 +99,11 @@ export function MarketplaceShell({
   const changeFilters = (next: FilterState) => {
     setFilters(next);
     setPage(1);
+    const params = searchParamsWithFilters(searchParams, next);
+    const query = params.toString();
+    if (query !== searchParams.toString()) {
+      router.replace(query ? `/products?${query}` : "/products", { scroll: false });
+    }
   };
 
   const searchQuery = searchParams.get("search")?.trim() ?? "";
@@ -105,14 +123,6 @@ export function MarketplaceShell({
     !searchParams.get("language") &&
     !searchParams.get("cardSet") &&
     searchParams.getAll("setCode").length === 0;
-
-  const sortLabel: Record<ProductSort, string> = {
-    newest: "排序 · 最新上架",
-    setCode: "排序 · 系列編號",
-    rarityTier: "排序 · 稀有度",
-    priceAsc: "排序 · 價格由低至高",
-    priceDesc: "排序 · 價格由高至低",
-  };
 
   const submitSearch = (query: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -174,16 +184,16 @@ export function MarketplaceShell({
         <div className="hidden shrink-0 xl:block">
           {filterSource && (
             <FilterPanel
-              filters={filters}
+              filters={activeFilters}
               onChange={changeFilters}
               availableFilters={filterSource.filters}
-              showSort={false}
+              idPrefix="desk"
             />
           )}
         </div>
 
         <div className="flex w-full min-w-0 flex-1 flex-col gap-6" data-product-list={shown ? "ready" : "pending"}>
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <Sheet>
               <SheetTrigger
                 render={
@@ -199,27 +209,28 @@ export function MarketplaceShell({
                 </SheetHeader>
                 {filterSource && (
                   <FilterPanel
-                    filters={filters}
+                    filters={activeFilters}
                     onChange={changeFilters}
                     availableFilters={filterSource.filters}
-                    showSort={false}
+                    idPrefix="sheet"
                   />
                 )}
               </SheetContent>
             </Sheet>
             <p className="hidden text-[14px] font-medium leading-[1.45] text-trtcg-ink xl:block">篩選</p>
-            <label className="relative">
-              <span className="sr-only">排序</span>
+            <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
+              <span>排序</span>
               <select
-                value={filters.sort}
+                aria-label="排序"
+                value={activeFilters.sort}
                 onChange={(event) =>
-                  changeFilters({ ...filters, sort: event.target.value as ProductSort })
+                  changeFilters({ ...activeFilters, sort: event.target.value as ProductSort })
                 }
-                className="h-[48px] w-[200px] appearance-none rounded-[10px] border border-trtcg-header bg-trtcg-surface px-4 text-center text-[14px] font-bold text-trtcg-header"
+                className="h-[48px] w-[200px] rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-bold text-trtcg-header"
               >
-                {(Object.keys(sortLabel) as ProductSort[]).map((value) => (
-                  <option key={value} value={value}>
-                    {sortLabel[value]}
+                {STOREFRONT_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>

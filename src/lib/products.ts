@@ -27,16 +27,26 @@ export interface ProductFilters {
   minPrice?: number;
   maxPrice?: number;
   cardSet?: string;
+  cardSets?: string[];
   rarity?: string;
+  rarities?: string[];
   setCodes?: string[];
   rarityTiers?: string[];
   pokemonType?: string;
+  pokemonTypes?: string[];
   type?: ProductType;
+  types?: string[];
   inStock?: boolean;
   search?: string;
   language?: string;
+  languages?: string[];
   sort?: ProductSort;
   game?: string;
+}
+
+function chosenValues(values?: string[], single?: string): string[] {
+  const source = values && values.length > 0 ? values : single ? [single] : [];
+  return [...new Set(source.map((value) => value.trim()).filter(Boolean))];
 }
 
 export function enrichProduct<T extends ProductWithVariants>(p: T): T {
@@ -147,18 +157,21 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     products = products.filter((p) => productMatchesSearch(p, filters.search!));
   }
 
-  if (filters.type) {
-    products = products.filter((p) => p.type === filters.type);
+  const types = chosenValues(filters.types, filters.type);
+  if (types.length) {
+    products = products.filter((p) => types.includes(p.type));
   }
 
-  if (filters.cardSet) {
+  const cardSets = chosenValues(filters.cardSets, filters.cardSet);
+  if (cardSets.length) {
     products = products.filter((p) =>
-      p.cardSet?.toLowerCase().includes(filters.cardSet!.toLowerCase()),
+      cardSets.some((cardSet) => p.cardSet?.toLowerCase().includes(cardSet.toLowerCase())),
     );
   }
 
-  if (filters.rarity) {
-    products = products.filter((p) => p.rarity === filters.rarity);
+  const rarities = chosenValues(filters.rarities, filters.rarity);
+  if (rarities.length) {
+    products = products.filter((p) => p.rarity != null && rarities.includes(p.rarity));
   }
 
   if (filters.setCodes?.length) {
@@ -171,12 +184,16 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     );
   }
 
-  if (filters.pokemonType) {
-    products = products.filter((p) => p.pokemonType === filters.pokemonType);
+  const pokemonTypes = chosenValues(filters.pokemonTypes, filters.pokemonType);
+  if (pokemonTypes.length) {
+    products = products.filter(
+      (p) => p.pokemonType != null && pokemonTypes.includes(p.pokemonType),
+    );
   }
 
-  if (filters.language) {
-    products = products.filter((p) => p.language === filters.language);
+  const languages = chosenValues(filters.languages, filters.language);
+  if (languages.length) {
+    products = products.filter((p) => languages.includes(p.language));
   }
 
   if (filters.game) {
@@ -282,19 +299,41 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
     const where: Record<string, unknown> = {};
     let catalog: ProductsResponse["catalog"];
 
-    if (filters.type) where.type = filters.type;
-    if (filters.cardSet) {
-      where.cardSet = { contains: filters.cardSet, mode: "insensitive" };
+    const types = chosenValues(filters.types, filters.type);
+    if (types.length === 1) where.type = types[0];
+    else if (types.length > 1) where.type = { in: types };
+
+    const cardSets = chosenValues(filters.cardSets, filters.cardSet);
+    if (cardSets.length === 1) {
+      where.cardSet = { contains: cardSets[0], mode: "insensitive" };
+    } else if (cardSets.length > 1) {
+      where.AND = [
+        {
+          OR: cardSets.map((cardSet) => ({
+            cardSet: { contains: cardSet, mode: "insensitive" as const },
+          })),
+        },
+      ];
     }
-    if (filters.rarity) where.rarity = filters.rarity;
+
+    const rarities = chosenValues(filters.rarities, filters.rarity);
+    if (rarities.length === 1) where.rarity = rarities[0];
+    else if (rarities.length > 1) where.rarity = { in: rarities };
+
     if (filters.setCodes?.length) {
       where.setCode = { in: filters.setCodes };
     }
     if (filters.rarityTiers?.length) {
       where.rarityTier = { in: filters.rarityTiers };
     }
-    if (filters.pokemonType) where.pokemonType = filters.pokemonType;
-    if (filters.language) where.language = filters.language;
+
+    const pokemonTypes = chosenValues(filters.pokemonTypes, filters.pokemonType);
+    if (pokemonTypes.length === 1) where.pokemonType = pokemonTypes[0];
+    else if (pokemonTypes.length > 1) where.pokemonType = { in: pokemonTypes };
+
+    const languages = chosenValues(filters.languages, filters.language);
+    if (languages.length === 1) where.language = languages[0];
+    else if (languages.length > 1) where.language = { in: languages };
     if (filters.search) {
       const or = productSearchOr(filters.search);
       const resolved = await resolveCatalogProductSearch(filters.search);

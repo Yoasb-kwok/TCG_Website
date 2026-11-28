@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  buildStorefrontFilterOptions,
+  selectStorefrontSetCode,
+} from "./storefront-filters";
+
+const LIVE_TYPES = [
+  "GIFT_BOX",
+  "ACCESSORY",
+  "FOOD_BEVERAGE",
+  "SEALED_BOX",
+  "SINGLE",
+  "BOOSTER_PACK",
+];
+
+describe("storefront filter options", () => {
+  it("builds the stocked format tree from catalog facets when taxonomy is empty", () => {
+    const options = buildStorefrontFilterOptions({
+      types: LIVE_TYPES,
+      setCodes: ["OTHER", "SV8aF", "M6aF", "M2aF"],
+      rarityTiers: ["UR", "SAR", "OTHER", "R_SHINY"],
+      pokemonTypes: ["Fire", "Darkness"],
+      languages: ["en", "zh-HK"],
+    });
+
+    assert.deepEqual(
+      options.types.map((option) => [option.value, option.label]),
+      [
+        ["SINGLE", "單卡"],
+        ["SEALED_BOX", "封盒"],
+        ["BOOSTER_PACK", "補充包"],
+        ["GIFT_BOX", "禮盒"],
+        ["ACCESSORY", "配件"],
+        ["FOOD_BEVERAGE", "飲品／零食"],
+      ],
+    );
+    assert.equal(
+      options.types.some((option) => option.value === "TIN" || option.value === "BOTTLE"),
+      false,
+    );
+    assert.deepEqual(
+      options.setCodes.map((option) => [option.value, option.label]),
+      [
+        ["M2aF", "M2aF"],
+        ["M6aF", "M6aF"],
+        ["SV8aF", "SV8aF"],
+        ["OTHER", "其他系列"],
+      ],
+    );
+    assert.equal(options.rarityTiers.find((option) => option.value === "R_SHINY")?.label, "R閃");
+    assert.equal(options.rarityTiers.at(-1)?.value, "OTHER");
+    assert.deepEqual(
+      options.pokemonTypes.map((option) => option.label),
+      ["Darkness", "Fire"],
+    );
+    assert.deepEqual(
+      options.languages.map((option) => option.label),
+      ["繁體中文版", "英文版"],
+    );
+  });
+
+  it("prefers taxonomy labels and hides groups with nothing to choose", () => {
+    const options = buildStorefrontFilterOptions(
+      {
+        types: ["SINGLE", "TIN"],
+        setCodes: ["M6aF", "OTHER"],
+        rarityTiers: [],
+        rarities: ["Secret Rare"],
+        pokemonTypes: ["Fire"],
+        languages: ["zh-HK"],
+      },
+      {
+        productTypes: [{ value: "SINGLE", label: "單卡", sortIndex: 2 }],
+        setCodes: [{ value: "m6af", label: "M6aF 已有名稱", sortIndex: 4 }],
+        pokemonAttributes: [{ value: "Fire", label: "火", sortIndex: 0 }],
+      },
+    );
+
+    assert.deepEqual(
+      options.types.map((option) => option.label),
+      ["單卡", "罐裝"],
+    );
+    assert.equal(options.setCodes[0]?.label, "M6aF 已有名稱");
+    assert.deepEqual(options.rarityTiers, [{ value: "Secret Rare", label: "Secret Rare" }]);
+    assert.deepEqual(options.pokemonTypes, [{ value: "Fire", label: "火" }]);
+    assert.deepEqual(options.languages, []);
+  });
+
+  it("returns no accordions when the catalog has no facets", () => {
+    assert.deepEqual(buildStorefrontFilterOptions({}), {
+      types: [],
+      setCodes: [],
+      rarityTiers: [],
+      pokemonTypes: [],
+      languages: [],
+    });
+  });
+
+  it("selecting a series under 單卡 also selects 單卡", () => {
+    assert.deepEqual(selectStorefrontSetCode({ types: [], setCodes: [] }, "OTHER"), {
+      types: ["SINGLE"],
+      setCodes: ["OTHER"],
+    });
+    assert.deepEqual(
+      selectStorefrontSetCode({ types: ["SEALED_BOX"], setCodes: [] }, "M6aF"),
+      { types: ["SEALED_BOX", "SINGLE"], setCodes: ["M6aF"] },
+    );
+    assert.deepEqual(
+      selectStorefrontSetCode({ types: ["SINGLE"], setCodes: ["M6aF"] }, "M6aF"),
+      { types: ["SINGLE"], setCodes: [] },
+    );
+  });
+});

@@ -11,6 +11,7 @@ export interface FilterState {
   pokemonTypes: string[];
   setCodes: string[];
   rarityTiers: string[];
+  languages: string[];
   inStock: boolean;
   priceRange: [number, number];
   sort: ProductSort;
@@ -23,10 +24,87 @@ export const DEFAULT_STOREFRONT_FILTERS: FilterState = {
   pokemonTypes: [],
   setCodes: [],
   rarityTiers: [],
+  languages: [],
   inStock: false,
   priceRange: [0, STOREFRONT_MAX_PRICE],
   sort: "newest",
 };
+
+export const STOREFRONT_SORT_OPTIONS: { value: ProductSort; label: string }[] = [
+  { value: "newest", label: "最新上架" },
+  { value: "setCode", label: "系列編號" },
+  { value: "rarityTier", label: "稀有度" },
+  { value: "priceAsc", label: "價格由低至高" },
+  { value: "priceDesc", label: "價格由高至低" },
+];
+
+const CATEGORY_FILTER_KEYS = [
+  "type",
+  "setCode",
+  "cardSet",
+  "language",
+  "rarity",
+  "rarityTier",
+  "pokemonType",
+] as const;
+
+/** Category params from the menu. Search text is not included. */
+export function categoryFilterKey(url: SearchListReader): string {
+  const params = new URLSearchParams();
+  for (const key of CATEGORY_FILTER_KEYS) {
+    for (const value of url.getAll(key)) {
+      if (value) params.append(key, value);
+    }
+  }
+  return params.toString();
+}
+
+/** Panel state for a category URL. An empty panel means the visitor cleared it. */
+export function filtersFromSearchParams(url: SearchListReader): FilterState {
+  return {
+    ...DEFAULT_STOREFRONT_FILTERS,
+    types: url.getAll("type").filter(Boolean),
+    rarities: url.getAll("rarity").filter(Boolean),
+    cardSets: url.getAll("cardSet").filter(Boolean),
+    pokemonTypes: url.getAll("pokemonType").filter(Boolean),
+    setCodes: url.getAll("setCode").filter(Boolean),
+    rarityTiers: url.getAll("rarityTier").filter(Boolean),
+    languages: url.getAll("language").filter(Boolean),
+  };
+}
+
+/** Keeps sort, stock, and price; replaces only the category fields carried in the URL. */
+export function applyCategoryFilters(base: FilterState, url: SearchListReader): FilterState {
+  const fromUrl = filtersFromSearchParams(url);
+  return {
+    ...base,
+    types: fromUrl.types,
+    rarities: fromUrl.rarities,
+    cardSets: fromUrl.cardSets,
+    pokemonTypes: fromUrl.pokemonTypes,
+    setCodes: fromUrl.setCodes,
+    rarityTiers: fromUrl.rarityTiers,
+    languages: fromUrl.languages,
+  };
+}
+
+/** Writes the panel's category choices onto the current query, dropping a cleared category. */
+export function searchParamsWithFilters(
+  current: { toString(): string },
+  filters: FilterState,
+): URLSearchParams {
+  const params = new URLSearchParams(current.toString());
+  for (const key of CATEGORY_FILTER_KEYS) params.delete(key);
+  for (const value of filters.types) params.append("type", value);
+  for (const value of filters.setCodes) params.append("setCode", value);
+  for (const value of filters.cardSets) params.append("cardSet", value);
+  for (const value of filters.languages) params.append("language", value);
+  for (const value of filters.rarities) params.append("rarity", value);
+  for (const value of filters.rarityTiers) params.append("rarityTier", value);
+  for (const value of filters.pokemonTypes) params.append("pokemonType", value);
+  params.delete("page");
+  return params;
+}
 
 interface SearchReader {
   get(name: string): string | null;
@@ -49,9 +127,17 @@ export function recordToURLSearchParams(
   return params;
 }
 
+function appendAll(params: URLSearchParams, key: string, values: string[]) {
+  const unique = values.filter(Boolean);
+  if (unique[0]) params.set(key, unique[0]);
+  for (const value of unique.slice(1)) params.append(key, value);
+}
+
 /**
- * Query string the storefront sends to the catalog. URL filters are applied
- * before the in-page panel, matching the previous client request.
+ * Query string the storefront sends to the catalog.
+ * Category fields come from the panel. Seed that panel from the URL
+ * with filtersFromSearchParams so a menu link still applies on first paint.
+ * Search and game stay on the URL.
  */
 export function storefrontRequestParams(
   url: SearchListReader,
@@ -71,26 +157,18 @@ export function storefrontRequestParams(
     params.set("maxPrice", String(filters.priceRange[1]));
   }
 
-  const urlType = url.get("type");
-  const urlSet = url.get("cardSet");
-  const urlLang = url.get("language");
   const urlSearch = url.get("search")?.trim();
   const urlGame = url.get("game")?.trim();
-  const urlSetCodes = url.getAll("setCode").filter(Boolean);
 
-  if (urlType) params.set("type", urlType);
-  if (urlSet) params.set("cardSet", urlSet);
-  if (urlLang) params.set("language", urlLang);
+  appendAll(params, "type", filters.types);
+  appendAll(params, "cardSet", filters.cardSets);
+  appendAll(params, "language", filters.languages);
   if (urlSearch) params.set("search", urlSearch);
   if (urlGame) params.set("game", urlGame);
   if (filters.sort && filters.sort !== "newest") params.set("sort", filters.sort);
 
-  for (const type of filters.types) params.append("type", type);
-  for (const set of filters.cardSets) params.append("cardSet", set);
   for (const rarity of filters.rarities) params.append("rarity", rarity);
-  for (const code of new Set([...urlSetCodes, ...filters.setCodes])) {
-    params.append("setCode", code);
-  }
+  for (const code of filters.setCodes) params.append("setCode", code);
   for (const tier of filters.rarityTiers) params.append("rarityTier", tier);
   for (const pokemonType of filters.pokemonTypes) params.append("pokemonType", pokemonType);
 
@@ -107,6 +185,11 @@ export function productFiltersFromSearchParams(searchParams: SearchListReader): 
   const maxPrice = searchParams.get("maxPrice");
   const setCodes = searchParams.getAll("setCode").filter(Boolean);
   const rarityTiers = searchParams.getAll("rarityTier").filter(Boolean);
+  const types = searchParams.getAll("type").filter(Boolean);
+  const cardSets = searchParams.getAll("cardSet").filter(Boolean);
+  const rarities = searchParams.getAll("rarity").filter(Boolean);
+  const pokemonTypes = searchParams.getAll("pokemonType").filter(Boolean);
+  const languages = searchParams.getAll("language").filter(Boolean);
   const sort = (searchParams.get("sort") as ProductSort | null) ?? "newest";
 
   return {
@@ -114,15 +197,20 @@ export function productFiltersFromSearchParams(searchParams: SearchListReader): 
     pageSize: Number.isNaN(pageSize) ? 24 : pageSize,
     minPrice: minPrice ? Number(minPrice) : undefined,
     maxPrice: maxPrice ? Number(maxPrice) : undefined,
-    cardSet: searchParams.get("cardSet") ?? undefined,
-    rarity: searchParams.get("rarity") ?? undefined,
+    cardSet: cardSets[0],
+    cardSets: cardSets.length ? cardSets : undefined,
+    rarity: rarities[0],
+    rarities: rarities.length ? rarities : undefined,
     setCodes: setCodes.length ? setCodes : undefined,
     rarityTiers: rarityTiers.length ? rarityTiers : undefined,
-    pokemonType: searchParams.get("pokemonType") ?? undefined,
-    type: (searchParams.get("type") as ProductType | null) ?? undefined,
+    pokemonType: pokemonTypes[0],
+    pokemonTypes: pokemonTypes.length ? pokemonTypes : undefined,
+    type: types[0],
+    types: types.length ? types : undefined,
     inStock: searchParams.get("inStock") === "true",
     search: searchParams.get("search") ?? undefined,
-    language: searchParams.get("language") ?? undefined,
+    language: languages[0],
+    languages: languages.length ? languages : undefined,
     game: searchParams.get("game") ?? undefined,
     sort,
   };
