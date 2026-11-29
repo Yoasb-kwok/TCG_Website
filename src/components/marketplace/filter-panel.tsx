@@ -150,7 +150,7 @@ export function FilterPanel({
       <Accordion multiple defaultValue={openByDefault} className="gap-6">
         {options.types.length > 0 ? (
           <AccordionItem value="format" className="border-t border-trtcg-gold/55 pt-6">
-            <FrameTrigger>格式</FrameTrigger>
+            <FrameTrigger>分類</FrameTrigger>
             <AccordionContent className="space-y-3">
               {options.types.map((option) => (
                 <div key={option.value} className="space-y-2">

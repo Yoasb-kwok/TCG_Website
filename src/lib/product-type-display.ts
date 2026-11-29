@@ -31,7 +31,8 @@ export function getProductTypeDisplayLabel(
   labelFor?: (kind: "PRODUCT_TYPE", value: string) => string,
 ): string {
   const fromTaxonomy = labelFor?.("PRODUCT_TYPE", type);
-  if (fromTaxonomy && fromTaxonomy !== "—") return fromTaxonomy;
+  // 標籤表沒有這一列時，labelFor 會原樣回傳代碼。那不是顯示名稱。
+  if (fromTaxonomy && fromTaxonomy !== "—" && fromTaxonomy !== type) return fromTaxonomy;
   const fallback = PRODUCT_TYPES.find((t) => t.value === type)?.label;
   if (fallback) return fallback;
   return type;

@@ -35,7 +35,9 @@ export const PRODUCT_TYPES = [
   { value: "SINGLE", label: "單卡" },
   { value: "SEALED_BOX", label: "封盒" },
   { value: "BOOSTER_PACK", label: "補充包" },
+  { value: "GIFT_BOX", label: "禮盒" },
   { value: "ACCESSORY", label: "配件" },
+  { value: "FOOD_BEVERAGE", label: "飲品／零食" },
 ] as const;
 
 export const CONDITIONS = [
@@ -74,6 +76,7 @@ export const PRODUCT_CATEGORIES = [
       { label: "補充包", href: "/products?game=pokemon&type=BOOSTER_PACK" },
       { label: "禮盒", href: "/products?game=pokemon&type=GIFT_BOX" },
       { label: "配件", href: "/products?game=pokemon&type=ACCESSORY" },
+      { label: "飲品／零食", href: "/products?game=pokemon&type=FOOD_BEVERAGE" },
       { label: "繁體中文版", href: "/products?game=pokemon&language=zh-HK" },
       { label: "英文版", href: "/products?game=pokemon&language=en" },
       { label: "日文版", href: "/products?game=pokemon&language=ja" },

@@ -3,32 +3,25 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FoundationButton } from "@/components/foundations/button";
-import { PRODUCT_TYPES } from "@/lib/constants";
+import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { formatPrice } from "@/lib/format";
+import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import type { ProductWithVariants } from "@/lib/types";
 import { useCart } from "@/providers/cart-provider";
-
-/** Type lines copied from the homepage frame for the showcase slugs. */
-const FRAME_TYPE_LINE: Record<string, string> = {
-  "demo-charizard-sold-out": "單卡 · Scarlet & Violet—151",
-  "demo-sleeves": "配件",
-  "demo-umbreon-vmax-evolving": "SINGLE · Evolving Skies",
-  "umbreon-vmax-evolving": "SINGLE · Evolving Skies",
-  "demo-sv151-etb": "SEALED_BOX · Scarlet & Violet—151",
-  "sv151-etb": "SEALED_BOX · Scarlet & Violet—151",
-};
 
 const HOLO_SWEEP =
   "linear-gradient(90deg, rgba(255, 89, 97, 0) 0%, rgba(255, 89, 97, 0.9) 18%, rgba(255, 235, 64, 0.95) 36%, rgba(89, 255, 199, 0.95) 54%, rgba(89, 168, 255, 0.95) 72%, rgba(209, 97, 255, 0.9) 88%, rgba(255, 89, 97, 0) 100%)";
 
-function typeLine(product: ProductWithVariants): string {
-  const framed = FRAME_TYPE_LINE[product.slug];
-  if (framed) return framed;
-  const label = PRODUCT_TYPES.find((item) => item.value === product.type)?.label ?? product.type;
+function typeLine(
+  product: ProductWithVariants,
+  labelFor: (kind: "PRODUCT_TYPE", value: string) => string,
+): string {
+  const label = getProductTypeDisplayLabel(product.type, labelFor);
   return product.cardSet ? `${label} · ${product.cardSet}` : label;
 }
 
 export function HomeProductCard({ product }: { product: ProductWithVariants }) {
+  const { labelFor } = usePublicTaxonomy();
   const { addItem } = useCart();
   const priced = product.variants.filter((variant) => variant.price > 0);
   const pool = priced.length > 0 ? priced : product.variants;
@@ -38,6 +31,7 @@ export function HomeProductCard({ product }: { product: ProductWithVariants }) {
   const sellable = product.variants.find((variant) => variant.stock > 0 && variant.price > 0);
   const imageUrl = product.images[0]?.url;
   const href = `/products/${product.slug}`;
+  const rarity = product.rarity?.trim() ?? "";
   const details = [product.cardNumber, product.pokemonType].filter(Boolean);
 
   const handleAdd = () => {
@@ -100,15 +94,15 @@ export function HomeProductCard({ product }: { product: ProductWithVariants }) {
       </div>
       <div className="flex min-h-[280px] flex-col justify-between gap-3 p-5">
         <div className="flex flex-col gap-3">
-          {product.rarity ? (
-            <p className="text-[13px] leading-[1.6] text-trtcg-muted">{product.rarity}</p>
+          {rarity ? (
+            <p className="text-[13px] leading-[1.6] text-trtcg-muted">{rarity}</p>
           ) : null}
           <h3 className="line-clamp-2 min-h-[49px] text-[17px] font-medium leading-[1.45] text-trtcg-ink">
             <Link href={href} className="hover:underline">
               {product.name}
             </Link>
           </h3>
-          <p className="text-[13px] leading-[1.6] text-trtcg-muted">{typeLine(product)}</p>
+          <p className="text-[13px] leading-[1.6] text-trtcg-muted">{typeLine(product, labelFor)}</p>
           {details.length > 0 ? (
             <p className="flex gap-3 text-[13px] leading-[1.6] text-trtcg-muted">
               {details.map((detail) => (

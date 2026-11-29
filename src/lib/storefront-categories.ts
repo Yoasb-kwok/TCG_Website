@@ -51,6 +51,7 @@ const TYPE_LABELS: Record<string, string> = {
   BOOSTER_PACK: "補充包",
   GIFT_BOX: "禮盒",
   ACCESSORY: "配件",
+  FOOD_BEVERAGE: "飲品／零食",
 };
 
 const LANGUAGE_ORDER = ["zh-HK", "zh-TW", "zh", "en", "ja"] as const;

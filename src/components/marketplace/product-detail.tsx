@@ -30,7 +30,7 @@ interface ProductDetailProps {
 }
 
 function rarityPills(rarity: string | null | undefined): string[] {
-  if (!rarity) return [];
+  if (!rarity?.trim()) return [];
   return rarity
     .split("·")
     .map((part) => part.trim())
@@ -148,16 +148,7 @@ export function ProductDetail({
 
             <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">{product.name}</h1>
             {meta.length > 0 && (
-              <p className="text-[13px] leading-[1.6] text-trtcg-muted">
-                {[
-                  product.slug === "demo-charizard-sold-out" ? "單卡" : product.type,
-                  product.cardSet,
-                  product.cardNumber,
-                  LANGUAGE_LABELS[product.language] ?? product.language,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+              <p className="text-[13px] leading-[1.6] text-trtcg-muted">{meta.join(" · ")}</p>
             )}
             {product.pokemonType && (
               <p className="text-[13px] leading-[1.6] text-trtcg-muted">{product.pokemonType}</p>

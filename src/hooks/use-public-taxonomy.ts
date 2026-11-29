@@ -14,16 +14,37 @@ const EMPTY: GroupedTaxonomy = {
   PRODUCT_TYPE: [],
 };
 
+let cachedTaxonomy: GroupedTaxonomy | null = null;
+let taxonomyRequest: Promise<GroupedTaxonomy> | null = null;
+
+function loadPublicTaxonomy(): Promise<GroupedTaxonomy> {
+  if (cachedTaxonomy) return Promise.resolve(cachedTaxonomy);
+  if (!taxonomyRequest) {
+    taxonomyRequest = fetch("/api/taxonomy?grouped=1")
+      .then((response) => response.json())
+      .then((data: { grouped?: GroupedTaxonomy }) => {
+        cachedTaxonomy = data.grouped ?? EMPTY;
+        return cachedTaxonomy;
+      })
+      .catch(() => {
+        taxonomyRequest = null;
+        return EMPTY;
+      });
+  }
+  return taxonomyRequest;
+}
+
 export function usePublicTaxonomy() {
-  const [grouped, setGrouped] = useState<GroupedTaxonomy>(EMPTY);
+  const [grouped, setGrouped] = useState<GroupedTaxonomy>(cachedTaxonomy ?? EMPTY);
 
   useEffect(() => {
-    fetch("/api/taxonomy?grouped=1")
-      .then((r) => r.json())
-      .then((d: { grouped?: GroupedTaxonomy }) => {
-        if (d.grouped) setGrouped(d.grouped);
-      })
-      .catch(() => setGrouped(EMPTY));
+    let active = true;
+    loadPublicTaxonomy().then((next) => {
+      if (active) setGrouped(next);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return useMemo(
