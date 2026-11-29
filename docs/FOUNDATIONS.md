@@ -2,7 +2,7 @@
 
 Figma file `o26AughBZl9eZvIknlWVwD`, page `0:1` (“00 · Foundations”). Tokens live in `src/styles/foundations.css` and are exposed as Tailwind colors `trtcg-*` (`bg-trtcg-paper`, and the same names for text, border, and shadow). `--foundation-*` aliases point at the same values.
 
-UI type stays Noto Sans TC (`--font-sans`). Hero Latin stays DM Sans (`--font-dm`) and Playfair Display (`--font-playfair`). The Figma text styles name Yuanti TC; that face is not loaded.
+Storefront, legal, POS, and merchant UI stay on Noto Sans TC (`--font-sans`). Homepage hero Latin stays DM Sans (`--font-dm`) and Playfair Display (`--font-playfair`). Yuanti TC, Noto Sans HK, and M PLUS Rounded 1c are not loaded.
 
 ## Soft grey → Foundations paper
 

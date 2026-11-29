@@ -35,7 +35,7 @@ export function PosShell({
         demo ? "h-full" : "h-dvh",
         sell && styles.root,
       )}
-      style={{ fontFamily: "var(--font-pos), var(--font-sans), sans-serif" }}
+      style={{ fontFamily: "var(--font-sans), sans-serif" }}
     >
       <div className="pos-wallpaper" aria-hidden />
       <header className="relative z-10 flex min-h-[96px] shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-[#090909] px-4 py-4 lg:px-16">

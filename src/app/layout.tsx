@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { DM_Sans, M_PLUS_Rounded_1c, Noto_Sans_TC, Playfair_Display } from "next/font/google";
+import { DM_Sans, Noto_Sans_TC, Playfair_Display } from "next/font/google";
 import { StorefrontFrame } from "@/components/layout/storefront-frame";
 import { AuthSessionProvider } from "@/providers/session-provider";
 import { CartProvider } from "@/providers/cart-provider";
@@ -19,12 +19,6 @@ const notoSansTC = Noto_Sans_TC({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
-});
-
-const posRounded = M_PLUS_Rounded_1c({
-  subsets: ["latin"],
-  weight: ["400", "500", "700", "800"],
-  variable: "--font-pos",
 });
 
 const dmSans = DM_Sans({
@@ -63,7 +57,7 @@ export default async function RootLayout({
   return (
     <html
       lang="zh-HK"
-      className={`${notoSansTC.variable} ${posRounded.variable} ${dmSans.variable} ${playfair.variable} ${resolved} h-full`}
+      className={`${notoSansTC.variable} ${dmSans.variable} ${playfair.variable} ${resolved} h-full`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground antialiased">

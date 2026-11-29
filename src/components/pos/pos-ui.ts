@@ -18,13 +18,14 @@ export const posLabel = "text-[13px] font-bold text-[#171514]";
 
 export const POS_PASTELS = ["#e8dfff", "#ffd0a3", "#ddeb9f"] as const;
 
-/** Figma chip names for the product types the cashier already filters on. */
+/** 與前台商品分類相同，收銀篩選芯片不再用卡盒／週邊。 */
 export const POS_KIND_LABEL: Record<string, string> = {
   SINGLE: "單卡",
-  SEALED_BOX: "卡盒",
+  SEALED_BOX: "封盒",
   BOOSTER_PACK: "補充包",
-  ACCESSORY: "週邊",
   GIFT_BOX: "禮盒",
+  ACCESSORY: "配件",
+  FOOD_BEVERAGE: "飲品／零食",
 };
 
 export function posKindLabel(value: string, fallback: string) {
