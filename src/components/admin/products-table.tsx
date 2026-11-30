@@ -45,6 +45,8 @@ export interface AdminProduct {
     isFoil: boolean;
     sku?: string;
     barcode?: string | null;
+    isPreorder?: boolean;
+    designatedSale?: boolean;
   }[];
 }
 

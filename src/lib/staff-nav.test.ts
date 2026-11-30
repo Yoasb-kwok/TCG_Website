@@ -14,6 +14,10 @@ describe("merchant sidebar", () => {
       ["商品名單"],
     );
     assert.equal(CASHIER_SIDEBAR_LINKS[0]?.href, "/admin/products");
+    assert.equal(
+      MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/preorders" && link.label === "預購及轉帳"),
+      true,
+    );
     for (const banned of STAFF_NAV_EXCLUDED) {
       assert.equal(labels.includes(banned), false, banned);
     }

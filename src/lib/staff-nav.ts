@@ -8,6 +8,7 @@ export const MERCHANT_SIDEBAR_LINKS = [
   { href: "/admin/catalog", label: "卡表目錄" },
   { href: "/admin/data", label: "商品 CSV" },
   { href: "/admin/accounts", label: "帳戶" },
+  { href: "/admin/preorders", label: "預購及轉帳" },
   { href: "/admin/content", label: "網站內容" },
   { href: "/admin/tournaments", label: "店賽報名" },
 ] as const;

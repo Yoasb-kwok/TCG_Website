@@ -79,6 +79,8 @@ export function ProductEditDialog({
   const [description, setDescription] = useState("");
   const [barcode, setBarcode] = useState("");
   const [isFoil, setIsFoil] = useState(false);
+  const [isPreorder, setIsPreorder] = useState(false);
+  const [designatedSale, setDesignatedSale] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -107,6 +109,8 @@ export function ProductEditDialog({
     setDescription(product.description ?? "");
     setBarcode(v?.barcode ?? "");
     setIsFoil(v?.isFoil ?? false);
+    setIsPreorder(Boolean(v?.isPreorder));
+    setDesignatedSale(Boolean(v?.designatedSale));
     setImagePreview(product.images[0]?.url ?? null);
     setImageFile(null);
     setError(null);
@@ -194,6 +198,14 @@ export function ProductEditDialog({
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "更新失敗");
+
+      const flags = await fetch(`/api/admin/variants/${v.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPreorder, designatedSale }),
+      });
+      const flagData = (await flags.json()) as { error?: string };
+      if (!flags.ok) throw new Error(flagData.error ?? "未能更新預購或特價旗標");
 
       onOpenChange(false);
       onSaved();
@@ -389,6 +401,15 @@ export function ProductEditDialog({
           </div>
 
           <p className="text-sm text-muted-foreground">售價和數量在「倉存」點算，入庫用「進貨」。</p>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={isPreorder} onChange={(e) => setIsPreorder(e.target.checked)} />
+            預購規格（不扣現貨庫存）
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={designatedSale} onChange={(e) => setDesignatedSale(e.target.checked)} />
+            指定特價（不計積分）
+          </label>
+          <p className="text-xs text-muted-foreground">這兩個旗標寫入規格，不會改動目錄匯入或示範商品。</p>
 
           <BuybackOfferFields
             buybackPrice={buybackPrice}

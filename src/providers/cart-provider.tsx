@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { cartQuantityCap } from "@/lib/phase2/storefront-copy";
 import type { CartItem } from "@/lib/types";
 
 const CART_STORAGE_KEY = "tcg-hk-cart";
@@ -58,12 +59,14 @@ export function CartProvider({ children, storageKey = CART_STORAGE_KEY }: CartPr
       setItems((prev) => {
         const existing = prev.find((i) => i.variantId === item.variantId);
         if (existing) {
-          const newQty = Math.min(existing.stock, existing.quantity + quantity);
-          return prev.map((i) =>
-            i.variantId === item.variantId ? { ...i, quantity: newQty } : i,
-          );
+          const merged = { ...existing, ...item, quantity: existing.quantity };
+          const newQty = Math.min(cartQuantityCap(merged), existing.quantity + quantity);
+          if (newQty <= 0) return prev.filter((i) => i.variantId !== item.variantId);
+          return prev.map((i) => (i.variantId === item.variantId ? { ...merged, quantity: newQty } : i));
         }
-        return [...prev, { ...item, quantity: Math.min(quantity, item.stock) }];
+        const nextQuantity = Math.min(cartQuantityCap(item), quantity);
+        if (nextQuantity <= 0) return prev;
+        return [...prev, { ...item, quantity: nextQuantity }];
       });
       setIsOpen(true);
     },
@@ -81,9 +84,7 @@ export function CartProvider({ children, storageKey = CART_STORAGE_KEY }: CartPr
     }
     setItems((prev) =>
       prev.map((i) =>
-        i.variantId === variantId
-          ? { ...i, quantity: Math.min(quantity, i.stock) }
-          : i,
+        i.variantId === variantId ? { ...i, quantity: Math.min(quantity, cartQuantityCap(i)) } : i,
       ),
     );
   }, []);

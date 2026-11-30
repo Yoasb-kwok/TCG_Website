@@ -20,6 +20,10 @@ export interface ProductVariant {
   sku: string;
   /** 未設定時為 null 或缺省 */
   barcode?: string | null;
+  /** 預購規格。未設定時當作現貨。 */
+  isPreorder?: boolean;
+  /** 指定特價，不計積分。未設定時當作一般商品。 */
+  designatedSale?: boolean;
 }
 
 export interface ProductWithVariants {
@@ -99,6 +103,8 @@ export interface CartItem {
   quantity: number;
   stock: number;
   sku: string;
+  isPreorder?: boolean;
+  designatedSale?: boolean;
 }
 
 export interface TournamentItem {

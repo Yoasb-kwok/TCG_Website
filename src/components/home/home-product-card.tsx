@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FoundationButton } from "@/components/foundations/button";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { formatPrice } from "@/lib/format";
+import { cartDraftFromProduct, purchasableVariant } from "@/lib/phase2/storefront-copy";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import type { ProductWithVariants } from "@/lib/types";
 import { useCart } from "@/providers/cart-provider";
@@ -28,7 +29,7 @@ export function HomeProductCard({ product }: { product: ProductWithVariants }) {
   const cheapest = pool.length
     ? pool.reduce((min, variant) => (variant.price < min.price ? variant : min))
     : null;
-  const sellable = product.variants.find((variant) => variant.stock > 0 && variant.price > 0);
+  const sellable = purchasableVariant(product.variants);
   const imageUrl = product.images[0]?.url;
   const href = `/products/${product.slug}`;
   const rarity = product.rarity?.trim() ?? "";
@@ -36,18 +37,7 @@ export function HomeProductCard({ product }: { product: ProductWithVariants }) {
 
   const handleAdd = () => {
     if (!sellable) return;
-    addItem({
-      variantId: sellable.id,
-      productId: product.id,
-      name: product.name,
-      imageUrl: imageUrl ?? null,
-      condition: sellable.condition,
-      isFoil: sellable.isFoil,
-      productType: product.type,
-      price: sellable.price,
-      stock: sellable.stock,
-      sku: sellable.sku,
-    });
+    addItem(cartDraftFromProduct(product, sellable));
   };
 
   return (

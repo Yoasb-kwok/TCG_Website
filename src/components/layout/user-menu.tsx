@@ -48,6 +48,18 @@ export function UserMenu({ tone = "default" }: { tone?: "default" | "onDark" }) 
       >
         {label}
       </span>
+      <Link
+        href="/account/points"
+        className={onDark ? "text-[13px] whitespace-nowrap text-white transition hover:text-trtcg-gold" : "text-sm text-muted-foreground hover:text-foreground"}
+      >
+        積分
+      </Link>
+      <Link
+        href="/account/preorders"
+        className={onDark ? "text-[13px] whitespace-nowrap text-white transition hover:text-trtcg-gold" : "text-sm text-muted-foreground hover:text-foreground"}
+      >
+        預購
+      </Link>
       {isAdmin && (
         <Link
           href="/admin"

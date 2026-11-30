@@ -271,6 +271,12 @@ function SiteHeaderView({
               <p className="mb-2 truncate py-2 text-sm text-white">
                 {session.user.name ?? session.user.email}
               </p>
+              <Link href="/account/points" className="mb-2 block py-2 text-sm text-white/80 hover:text-white" onClick={closeMenus}>
+                積分
+              </Link>
+              <Link href="/account/preorders" className="mb-2 block py-2 text-sm text-white/80 hover:text-white" onClick={closeMenus}>
+                我的預購
+              </Link>
               {isAdmin && (
                 <Link
                   href="/admin"
