@@ -189,7 +189,7 @@ export function stripeLineItems(quote: CheckoutQuote): {
       quantity: 1,
       price_data: {
         currency: "hkd",
-        product_data: { name: "本地運費（順豐）" },
+        product_data: { name: "本地運費（順豐）", images: undefined },
         unit_amount: hkdToCents(quote.shippingFeeHkd),
       },
     });
@@ -199,7 +199,7 @@ export function stripeLineItems(quote: CheckoutQuote): {
       quantity: 1,
       price_data: {
         currency: "hkd",
-        product_data: { name: "代購手續費" },
+        product_data: { name: "代購手續費", images: undefined },
         unit_amount: hkdToCents(quote.proxyFeeHkd),
       },
     });

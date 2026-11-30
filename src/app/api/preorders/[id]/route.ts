@@ -20,7 +20,10 @@ export async function GET(
     authCheck.session.user.role === "ADMIN",
   );
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
-  const order = { ...result.order };
-  delete order.userId;
+  const { userId: ownerId, ...order } = result.order;
+  const isAdmin = authCheck.session.user.role === "ADMIN";
+  if (!isAdmin && ownerId !== authCheck.session.user.id) {
+    return NextResponse.json({ error: "只能查看自己的預購" }, { status: 403 });
+  }
   return NextResponse.json({ order });
 }
