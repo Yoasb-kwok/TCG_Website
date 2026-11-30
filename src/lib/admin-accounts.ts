@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { setCachedPoints } from "@/lib/phase2/store";
 
 const PAGE_SIZE = 30;
 const MAX_POKEMON_ID_LENGTH = 64;
@@ -187,12 +188,10 @@ export async function updateAccount(
   });
   if (!existing) return null;
 
+  await setCachedPoints(prisma, id, data.points, "後台設定積分", new Date());
   return prisma.user.update({
     where: { id },
-    data: {
-      pokemonId: data.pokemonId,
-      points: data.points,
-    },
+    data: { pokemonId: data.pokemonId },
     select: accountSelect,
   });
 }

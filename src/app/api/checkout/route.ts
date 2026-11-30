@@ -1,12 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import type Stripe from "stripe";
 import { auth } from "@/auth";
+import { resolveShippingMethod, storefrontCheckoutSessionParams, toAbsoluteImageUrl } from "@/lib/checkout";
 import {
-  calculateShipping,
-  resolveShippingMethod,
-  storefrontCheckoutManagedPayments,
-  toAbsoluteImageUrl,
-} from "@/lib/checkout";
+  quoteCheckout,
+  resolvePaymentMethod,
+  resolveProxyFee,
+  stripeLineItems,
+  type QuoteLine,
+} from "@/lib/phase2/checkout-quote";
+import { preorderDepositRate } from "@/lib/phase2/preorder";
+import { createStorefrontOrder } from "@/lib/phase2/store";
+import {
+  TRANSFER_PROOF_MAX_BYTES,
+  TRANSFER_PROOF_TYPES,
+  transferPaymentExpiresAt,
+  transferPayeeFromProcess,
+} from "@/lib/phase2/transfer";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 
@@ -18,29 +27,90 @@ interface CheckoutItem {
 export async function GET() {
   return NextResponse.json({
     ready: isStripeConfigured(),
+    paymentMethods: ["STRIPE", "TRANSFER"],
     message: isStripeConfigured()
       ? undefined
       : "請在 .env 設定有效的 STRIPE_SECRET_KEY（Stripe Dashboard → Developers → API keys）",
   });
 }
 
-export async function POST(request: NextRequest) {
-  if (!isStripeConfigured()) {
-    return NextResponse.json(
-      {
-        error:
-          "Stripe 尚未設定。請在 .env 加入有效的 STRIPE_SECRET_KEY，並重啟 dev server。",
-      },
-      { status: 503 },
-    );
+async function loadLines(items: CheckoutItem[], appUrl: string): Promise<QuoteLine[]> {
+  if (!isDatabaseConfigured()) {
+    const { DEMO_PRODUCTS } = await import("@/lib/demo-products");
+    const lines: QuoteLine[] = [];
+    for (const item of items) {
+      let found = false;
+      for (const product of DEMO_PRODUCTS) {
+        const variant = product.variants.find((entry) => entry.id === item.variantId);
+        if (!variant) continue;
+        found = true;
+        lines.push({
+          variantId: variant.id,
+          name: product.name,
+          condition: variant.condition,
+          isFoil: variant.isFoil,
+          imageUrl: toAbsoluteImageUrl(product.images[0]?.url, appUrl),
+          unitPrice: variant.price,
+          quantity: item.quantity,
+          stock: variant.stock,
+          designatedSale: false,
+          isPreorder: false,
+        });
+        break;
+      }
+      if (!found) throw new Error(`找不到商品 ${item.variantId}`);
+    }
+    return lines;
   }
 
-  const body = (await request.json()) as {
-    items: CheckoutItem[];
-    email: string;
+  const variants = await getPrisma().productVariant.findMany({
+    where: { id: { in: items.map((item) => item.variantId) } },
+    include: { product: { include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } } } },
+  });
+  if (variants.length !== items.length) {
+    const found = new Set(variants.map((variant) => variant.id));
+    const missing = items.filter((item) => !found.has(item.variantId));
+    throw new Error(`找不到商品，請重新加入購物車（${missing[0]?.variantId}）`);
+  }
+  return items.map((item) => {
+    const variant = variants.find((entry) => entry.id === item.variantId)!;
+    return {
+      variantId: variant.id,
+      name: variant.product.name,
+      condition: variant.condition,
+      isFoil: variant.isFoil,
+      imageUrl: toAbsoluteImageUrl(variant.product.images[0]?.url, appUrl),
+      unitPrice: variant.price,
+      quantity: item.quantity,
+      stock: variant.stock,
+      designatedSale: variant.designatedSale,
+      isPreorder: variant.isPreorder,
+    };
+  });
+}
+
+export async function POST(request: NextRequest) {
+  let body: {
+    items?: CheckoutItem[];
+    email?: string;
     pickup?: boolean;
     shippingMethod?: string;
+    paymentMethod?: unknown;
+    proxyFee?: unknown;
+    pointsToRedeem?: unknown;
   };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "資料格式不正確" }, { status: 400 });
+  }
+
+  if (body.pointsToRedeem != null && body.pointsToRedeem !== 0 && body.pointsToRedeem !== "0") {
+    return NextResponse.json(
+      { error: "積分抵扣尚未開放。Boss 尚未訂立積分與港幣的兌換比率。" },
+      { status: 400 },
+    );
+  }
 
   const email = body.email?.trim().toLowerCase();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -54,152 +124,115 @@ export async function POST(request: NextRequest) {
     shippingMethod: body.shippingMethod,
     pickup: body.pickup,
   });
-  if (!shipping.ok) {
-    return NextResponse.json({ error: shipping.error }, { status: 400 });
+  if (!shipping.ok) return NextResponse.json({ error: shipping.error }, { status: 400 });
+
+  const payment = resolvePaymentMethod(body.paymentMethod);
+  if (!payment.ok) return NextResponse.json({ error: payment.error }, { status: 400 });
+
+  const proxy = resolveProxyFee(body.proxyFee);
+  if (!proxy.ok) return NextResponse.json({ error: proxy.error }, { status: 400 });
+
+  if (payment.method === "STRIPE" && !isStripeConfigured()) {
+    return NextResponse.json(
+      { error: "Stripe 尚未設定。請在 .env 加入有效的 STRIPE_SECRET_KEY，並重啟 dev server。" },
+      { status: 503 },
+    );
   }
 
-  const stripe = getStripe();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const session = await auth();
-  const shippingMethod = shipping.method;
-
-  const lineItems: Stripe.Checkout.SessionCreateParams["line_items"] = [];
-  let subtotal = 0;
-  const orderItems: { variantId: string; quantity: number; unitPrice: number }[] =
-    [];
 
   try {
-    if (isDatabaseConfigured()) {
-      const prisma = getPrisma();
-      const variants = await prisma.productVariant.findMany({
-        where: { id: { in: body.items.map((i) => i.variantId) } },
-        include: { product: { include: { images: { orderBy: { sortOrder: "asc" }, take: 1 } } } },
-      });
-
-      if (variants.length !== body.items.length) {
-        const found = new Set(variants.map((v) => v.id));
-        const missing = body.items.filter((i) => !found.has(i.variantId));
-        throw new Error(`找不到商品，請重新加入購物車（${missing[0]?.variantId}）`);
-      }
-
-      for (const item of body.items) {
-        const variant = variants.find((v) => v.id === item.variantId)!;
-        if (variant.stock < item.quantity) {
-          throw new Error(`${variant.product.name} 庫存不足（剩餘 ${variant.stock}）`);
-        }
-        if (!(variant.price > 0)) {
-          throw new Error(`${variant.product.name} 未定價`);
-        }
-        subtotal += variant.price * item.quantity;
-        orderItems.push({
-          variantId: variant.id,
-          quantity: item.quantity,
-          unitPrice: variant.price,
-        });
-
-        const imageUrl = toAbsoluteImageUrl(
-          variant.product.images[0]?.url,
-          appUrl,
-        );
-
-        lineItems.push({
-          price_data: {
-            currency: "hkd",
-            product_data: {
-              name: `${variant.product.name} (${variant.condition}${variant.isFoil ? " · 閃卡" : ""})`,
-              images: imageUrl ? [imageUrl] : undefined,
-            },
-            unit_amount: Math.round(variant.price * 100),
-          },
-          quantity: item.quantity,
-        });
-      }
-    } else {
-      const { DEMO_PRODUCTS } = await import("@/lib/demo-products");
-      for (const item of body.items) {
-        let found = false;
-        for (const product of DEMO_PRODUCTS) {
-          const variant = product.variants.find((v) => v.id === item.variantId);
-          if (variant) {
-            found = true;
-            if (!(variant.price > 0)) throw new Error(`${product.name} 未定價`);
-            subtotal += variant.price * item.quantity;
-            orderItems.push({
-              variantId: variant.id,
-              quantity: item.quantity,
-              unitPrice: variant.price,
-            });
-            lineItems.push({
-              price_data: {
-                currency: "hkd",
-                product_data: {
-                  name: `${product.name} (${variant.condition})`,
-                  images: product.images[0]?.url
-                    ? [product.images[0].url]
-                    : undefined,
-                },
-                unit_amount: Math.round(variant.price * 100),
-              },
-              quantity: item.quantity,
-            });
-            break;
-          }
-        }
-        if (!found) throw new Error(`找不到商品 ${item.variantId}`);
-      }
-    }
-
-    const shippingFee = calculateShipping(subtotal, shippingMethod);
-    if (shippingFee > 0) {
-      lineItems.push({
-        price_data: {
-          currency: "hkd",
-          product_data: { name: "本地運費（順豐）" },
-          unit_amount: Math.round(shippingFee * 100),
-        },
-        quantity: 1,
-      });
-    }
-
-    const totalAmount = subtotal + shippingFee;
-
-    const checkoutSession = await stripe.checkout.sessions.create({
-      mode: "payment",
-      customer_email: email,
-      // Physical HKD goods are ineligible for Managed Payments. Leaving the
-      // account default on returns 400: product tax code is missing.
-      managed_payments: storefrontCheckoutManagedPayments(),
-      line_items: lineItems,
-      success_url: `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${appUrl}/checkout/cancel`,
-      metadata: {
-        pickup: shippingMethod === "PICKUP" ? "1" : "0",
-        shippingMethod,
-        variantIds: body.items.map((i) => i.variantId).join(","),
-        quantities: body.items.map((i) => i.quantity).join(","),
-      },
+    const lines = await loadLines(body.items, appUrl);
+    const quoted = quoteCheckout({
+      lines,
+      shippingMethod: shipping.method,
+      paymentMethod: payment.method,
+      proxyFee: proxy.proxyFee,
+      depositRate: preorderDepositRate(process.env.PREORDER_DEPOSIT_RATE),
     });
+    if (!quoted.ok) return NextResponse.json({ error: quoted.error }, { status: 400 });
+    const quote = quoted.quote;
 
-    if (isDatabaseConfigured()) {
-      await getPrisma().order.create({
-        data: {
-          userId: session?.user?.id,
+    if ((payment.method === "TRANSFER" || quote.kind === "PREORDER") && !session?.user?.id) {
+      return NextResponse.json(
+        { error: payment.method === "TRANSFER" ? "轉帳付款請先登入" : "預購請先登入" },
+        { status: 401 },
+      );
+    }
+    if ((payment.method === "TRANSFER" || quote.kind === "PREORDER") && !isDatabaseConfigured()) {
+      return NextResponse.json({ error: "此付款方式需要資料庫" }, { status: 503 });
+    }
+
+    const now = new Date();
+    if (payment.method === "STRIPE") {
+      const stripe = getStripe();
+      const checkoutSession = await stripe.checkout.sessions.create(
+        storefrontCheckoutSessionParams({
           email,
+          lineItems: stripeLineItems(quote),
+          appUrl,
+          metadata: {
+            pickup: shipping.method === "PICKUP" ? "1" : "0",
+            shippingMethod: shipping.method,
+            paymentMethod: "STRIPE",
+            kind: quote.kind,
+            variantIds: body.items.map((item) => item.variantId).join(","),
+            quantities: body.items.map((item) => item.quantity).join(","),
+          },
+        }),
+      );
+      let orderId: string | null = null;
+      if (isDatabaseConfigured()) {
+        const created = await createStorefrontOrder(getPrisma(), {
+          userId: session?.user?.id ?? null,
+          email,
+          shippingMethod: shipping.method,
+          quote,
           stripeSessionId: checkoutSession.id,
-          totalAmount,
-          currency: "hkd",
-          status: "PENDING",
-          shippingMethod,
-          items: { create: orderItems },
-        },
+          now,
+        });
+        orderId = created.orderId;
+      }
+      if (!checkoutSession.url) throw new Error("無法建立 Stripe 結帳連結");
+      return NextResponse.json({
+        url: checkoutSession.url,
+        paymentMethod: "STRIPE",
+        kind: quote.kind,
+        orderId,
+        chargeNowHkd: quote.chargeNowHkd,
+        balanceHkd: quote.balanceHkd,
       });
     }
 
-    if (!checkoutSession.url) {
-      throw new Error("無法建立 Stripe 結帳連結");
-    }
-
-    return NextResponse.json({ url: checkoutSession.url });
+    const created = await createStorefrontOrder(getPrisma(), {
+      userId: session?.user?.id ?? null,
+      email,
+      shippingMethod: shipping.method,
+      quote,
+      stripeSessionId: null,
+      now,
+    });
+    return NextResponse.json({
+      paymentMethod: "TRANSFER",
+      kind: quote.kind,
+      orderId: created.orderId,
+      paymentId: created.paymentId,
+      status: "PENDING",
+      amountDue: quote.chargeNowHkd,
+      currency: "hkd",
+      chargeNowHkd: quote.chargeNowHkd,
+      balanceHkd: quote.balanceHkd,
+      payee: transferPayeeFromProcess(),
+      proof: {
+        required: true,
+        uploadPath: "/api/checkout/transfer-proof",
+        contentTypes: TRANSFER_PROOF_TYPES,
+        maxBytes: TRANSFER_PROOF_MAX_BYTES,
+      },
+      expiresAt: transferPaymentExpiresAt(created.createdAt).toISOString(),
+      cancelIfUnpaidAfterHours: 24,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : "結帳失敗";
     return NextResponse.json({ error: message }, { status: 400 });
