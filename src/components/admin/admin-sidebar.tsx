@@ -12,6 +12,7 @@ import {
   Trophy,
   FilePenLine,
   Users,
+  ClipboardList,
   LogOut,
   ExternalLink,
   type LucideIcon,
@@ -27,6 +28,7 @@ const ICONS: Record<(typeof MERCHANT_SIDEBAR_LINKS)[number]["href"], LucideIcon>
   "/admin/catalog": Library,
   "/admin/data": FileSpreadsheet,
   "/admin/accounts": Users,
+  "/admin/preorders": ClipboardList,
   "/admin/content": FilePenLine,
   "/admin/tournaments": Trophy,
 };

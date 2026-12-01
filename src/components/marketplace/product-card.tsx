@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import { formatPrice } from "@/lib/format";
+import { cartDraftFromProduct, purchasableVariant } from "@/lib/phase2/storefront-copy";
 import { cn } from "@/lib/utils";
 import type { ProductWithVariants } from "@/lib/types";
 import { useCart } from "@/providers/cart-provider";
@@ -31,25 +32,13 @@ export function ProductCard({
   const cheapest = (priced.length > 0 ? priced : product.variants).reduce((min, variant) =>
     variant.price < min.price ? variant : min,
   );
-  const sellable = product.variants.find((variant) => variant.stock > 0 && variant.price > 0);
+  const sellable = purchasableVariant(product.variants);
   const imageUrl = product.images[0]?.url;
   const href = `${hrefBase.replace(/\/$/, "")}/${product.slug}`;
 
   const handleAdd = () => {
     if (!sellable) return;
-    const variant = sellable;
-    addItem({
-      variantId: variant.id,
-      productId: product.id,
-      name: product.name,
-      imageUrl: imageUrl ?? null,
-      condition: variant.condition,
-      isFoil: variant.isFoil,
-      productType: product.type,
-      price: variant.price,
-      stock: variant.stock,
-      sku: variant.sku,
-    });
+    addItem(cartDraftFromProduct(product, sellable));
   };
 
   return (

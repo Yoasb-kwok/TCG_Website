@@ -17,3 +17,14 @@ export async function requireAdmin() {
   }
   return { ok: true as const, session };
 }
+
+export async function requireUser() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: "請先登入" }, { status: 401 }),
+    };
+  }
+  return { ok: true as const, session };
+}

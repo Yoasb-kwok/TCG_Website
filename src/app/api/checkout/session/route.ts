@@ -27,11 +27,17 @@ export async function GET(request: NextRequest) {
       totalAmount: number;
       status: string;
       shippingMethod: string | null;
-      items: { name: string; quantity: number; unitPrice: number }[];
+      kind: string;
+      paymentMethod: string;
+      preorderPhase: string | null;
+      depositAmount: number;
+      balanceAmount: number;
+      items: { name: string; quantity: number; unitPrice: number; designatedSale: boolean }[];
     } | null = null;
 
     if (isDatabaseConfigured()) {
-      const row = await getPrisma().order.findUnique({
+      const prisma = getPrisma();
+      const direct = await prisma.order.findUnique({
         where: { stripeSessionId: sessionId },
         include: {
           items: {
@@ -41,6 +47,26 @@ export async function GET(request: NextRequest) {
           },
         },
       });
+      const payment = direct
+        ? null
+        : await prisma.orderPayment.findUnique({
+            where: { stripeSessionId: sessionId },
+            select: { orderId: true },
+          });
+      const row = direct
+        ? direct
+        : payment
+          ? await prisma.order.findUnique({
+              where: { id: payment.orderId },
+              include: {
+                items: {
+                  include: {
+                    variant: { include: { product: { select: { name: true } } } },
+                  },
+                },
+              },
+            })
+          : null;
 
       if (row) {
         order = {
@@ -49,10 +75,16 @@ export async function GET(request: NextRequest) {
           totalAmount: row.totalAmount,
           status: row.status,
           shippingMethod: row.shippingMethod,
+          kind: row.kind,
+          paymentMethod: row.paymentMethod,
+          preorderPhase: row.preorderPhase,
+          depositAmount: row.depositAmount,
+          balanceAmount: row.balanceAmount,
           items: row.items.map((item) => ({
             name: item.variant.product.name,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
+            designatedSale: item.designatedSale,
           })),
         };
       }

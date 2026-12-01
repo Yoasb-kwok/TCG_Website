@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
+import { PaymentChoice } from "@/components/checkout/payment-choice";
+import { submitStorefrontCheckout } from "@/components/checkout/place-order";
 import { CreditCard, Minus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,21 +28,15 @@ import {
 import { demoCtaClass } from "@/components/demo/demo-look";
 import { DEMO_STORE_PATH } from "@/lib/demo-paths";
 import { formatPrice } from "@/lib/format";
+import {
+  cartQuantityCap,
+  checkoutBlockReason,
+  inspectCart,
+  type CheckoutPaymentChoice,
+} from "@/lib/phase2/storefront-copy";
 import { cartLineShowsCondition } from "@/lib/product-condition";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/providers/cart-provider";
-
-async function parseJsonResponse<T = Record<string, unknown>>(res: Response): Promise<T> {
-  const text = await res.text();
-  if (!text) return {} as T;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new Error(
-      res.ok ? "伺服器回應格式錯誤" : `請求失敗（${res.status}）`,
-    );
-  }
-}
 
 export function CartSheet({ demo = false }: { demo?: boolean }) {
   const {
@@ -56,8 +52,10 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
   const [emailOverride, setEmailOverride] = useState<string | null>(null);
   const email = emailOverride ?? session?.user?.email ?? "";
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("PREPAID");
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentChoice>("STRIPE");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const signedIn = Boolean(session?.user);
   const [stripeReady, setStripeReady] = useState<boolean | null>(null);
   const [stripeMessage, setStripeMessage] = useState<string | null>(null);
 
@@ -81,39 +79,36 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
   );
   const total = subtotal + shippingFee;
 
+  const cartShape = inspectCart(items);
+  const blockReason = checkoutBlockReason({
+    signedIn,
+    paymentMethod,
+    cart: cartShape,
+    email,
+    stripeReady: stripeReady === true,
+    itemCount: items.length,
+  });
+
   const handleCheckout = async () => {
-    if (!email || items.length === 0 || !stripeReady) return;
+    if (blockReason) {
+      setError(blockReason);
+      return;
+    }
     setLoading(true);
     setError(null);
-
-    try {
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim(),
-          shippingMethod,
-          items: items.map((i) => ({
-            variantId: i.variantId,
-            quantity: i.quantity,
-          })),
-        }),
-      });
-
-      const data = await parseJsonResponse<{ url?: string; error?: string }>(res);
-      if (!res.ok) throw new Error(data.error ?? "結帳失敗");
-
-      if (data.url) {
-        sessionStorage.setItem("tcg-checkout-pending", "1");
-        window.location.href = data.url;
-        return;
-      }
-
-      throw new Error("無法取得 Stripe 結帳連結");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "結帳失敗");
+    const result = await submitStorefrontCheckout({
+      email,
+      shippingMethod,
+      paymentMethod,
+      items: items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+    });
+    if (!result.ok) {
+      setError(result.error);
       setLoading(false);
+      return;
     }
+    if (paymentMethod === "TRANSFER") clearCart();
+    window.location.href = result.redirect;
   };
 
   return (
@@ -184,7 +179,7 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
                         onClick={() =>
                           updateQuantity(item.variantId, item.quantity + 1)
                         }
-                        disabled={item.quantity >= item.stock}
+                        disabled={item.quantity >= cartQuantityCap(item)}
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -262,7 +257,13 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
               />
             </div>
 
-            {!demo && stripeReady === false && (
+            {!demo && (
+              <div className="mb-4">
+                <PaymentChoice name="sheet-payment" value={paymentMethod} onChange={setPaymentMethod} />
+              </div>
+            )}
+
+            {!demo && paymentMethod === "STRIPE" && stripeReady === false && (
               <p className="mb-2 rounded-md border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                 {stripeMessage ??
                   "Stripe 尚未設定。請在 .env 加入 STRIPE_SECRET_KEY 後重啟 server。"}
@@ -289,14 +290,14 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
               <>
                 <Button
                   className="w-full gap-2"
-                  disabled={loading || !email || stripeReady !== true}
+                  disabled={loading || Boolean(blockReason)}
                   onClick={() => void handleCheckout()}
                 >
                   <CreditCard className="h-4 w-4" />
-                  {loading ? "前往 Stripe..." : "安全結帳"}
+                  {loading ? "處理中…" : paymentMethod === "TRANSFER" ? "以轉帳下單" : "以 Stripe 結帳"}
                 </Button>
                 <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                  由 Stripe 安全處理 · 支援信用卡及 Apple Pay
+                  未選付款方式時會當作 Stripe。結帳不能用積分抵扣。
                 </p>
                 <Link href="/cart" onClick={() => setIsOpen(false)} className="mt-2 block text-center text-sm text-trtcg-ink underline-offset-4 hover:underline">
                   查看購物車頁

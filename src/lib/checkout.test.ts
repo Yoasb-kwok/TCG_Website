@@ -7,6 +7,7 @@ import {
   SHIPPING_FEE,
   shippingMethodLabel,
   storefrontCheckoutManagedPayments,
+  storefrontCheckoutSessionParams,
 } from "./checkout";
 
 test("prepaid shipping charges the local fee under the free-shipping threshold", () => {
@@ -35,6 +36,24 @@ test("resolveShippingMethod accepts pickup, prepaid, and 速遞到付", () => {
 
 test("storefront checkout turns Managed Payments off for physical HKD goods", () => {
   assert.deepEqual(storefrontCheckoutManagedPayments(), { enabled: false });
+  const params = storefrontCheckoutSessionParams({
+    email: "member@example.com",
+    appUrl: "http://localhost:3000/",
+    metadata: { shippingMethod: "PICKUP" },
+    lineItems: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "hkd",
+          product_data: { name: "card" },
+          unit_amount: 1000,
+        },
+      },
+    ],
+  });
+  assert.equal(params.mode, "payment");
+  assert.deepEqual(params.managed_payments, { enabled: false });
+  assert.equal(params.success_url, "http://localhost:3000/checkout/success?session_id={CHECKOUT_SESSION_ID}");
 });
 
 test("resolveShippingMethod keeps the old pickup flag and rejects an unknown method", () => {

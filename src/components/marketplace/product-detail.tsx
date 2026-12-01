@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { homeContainer } from "@/components/home/home-layout";
 import { formatPrice } from "@/lib/format";
+import { cartDraftFromProduct, variantAvailabilityLabel } from "@/lib/phase2/storefront-copy";
 import { showsProductCondition } from "@/lib/product-condition";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import type { ProductWithVariants } from "@/lib/types";
@@ -51,8 +52,9 @@ export function ProductDetail({
   const variant =
     product.variants.find((item) => item.id === variantId) ?? product.variants[0];
   const showCondition = showsProductCondition(product.type);
+  const preorder = Boolean(variant?.isPreorder);
   const inStock = Boolean(variant && variant.stock > 0);
-  const purchasable = Boolean(variant && variant.stock > 0 && variant.price > 0);
+  const purchasable = Boolean(variant && variant.price > 0 && (preorder || variant.stock > 0));
 
   const meta = [
     getProductTypeDisplayLabel(product.type, labelFor),
@@ -63,18 +65,7 @@ export function ProductDetail({
 
   const handleAdd = () => {
     if (!variant || !purchasable) return;
-    addItem({
-      variantId: variant.id,
-      productId: product.id,
-      name: product.name,
-      imageUrl: product.images[0]?.url ?? null,
-      condition: variant.condition,
-      isFoil: variant.isFoil,
-      productType: product.type,
-      price: variant.price,
-      stock: variant.stock,
-      sku: variant.sku,
-    });
+    addItem(cartDraftFromProduct(product, variant));
   };
 
   if (appearance === "frame") {
@@ -190,7 +181,7 @@ export function ProductDetail({
                             </span>
                           ) : null}
                           <span className={cn("block text-[13px] leading-[1.6] text-trtcg-muted", showCondition && "mt-1")}>
-                            {item.stock > 0 ? `庫存 ${item.stock}` : "缺貨"}
+                            {variantAvailabilityLabel(item)}
                           </span>
                         </span>
                         <span className="text-[24px] font-medium leading-[1.2] text-trtcg-ink">
@@ -211,9 +202,14 @@ export function ProductDetail({
                     onClick={handleAdd}
                     className="w-full max-w-[380px]"
                   >
-                    {!inStock ? "缺貨" : variant.price > 0 ? "加入購物車" : "未定價"}
+                    {preorder ? "加入預購" : !inStock ? "缺貨" : variant.price > 0 ? "加入購物車" : "未定價"}
                   </FoundationButton>
                 </div>
+                {preorder ? (
+                  <p className="text-[13px] leading-[1.6] text-trtcg-muted">
+                    預購須登入。訂金暫時為商品金額的 50%，運費及代購手續費留在尾款。預購不能和現貨放在同一購物車。
+                  </p>
+                ) : null}
               </div>
             ) : (
               <p className="text-[14px] text-trtcg-muted">暫時未能購買</p>
@@ -343,7 +339,7 @@ export function ProductDetail({
                           </>
                         ) : null}
                         <span className={cn("block text-xs text-muted-foreground", showCondition && "mt-0.5")}>
-                          {item.stock > 0 ? `庫存 ${item.stock}` : "缺貨"}
+                          {variantAvailabilityLabel(item)}
                         </span>
                       </span>
                       <span className="font-semibold">{item.price > 0 ? formatPrice(item.price) : "未定價"}</span>
@@ -358,9 +354,14 @@ export function ProductDetail({
                 </span>
                 <Button size="lg" disabled={!purchasable} onClick={handleAdd}>
                   <ShoppingCart className="h-4 w-4" />
-                  {!inStock ? "缺貨" : variant.price > 0 ? "加入購物車" : "未定價"}
+                  {preorder ? "加入預購" : !inStock ? "缺貨" : variant.price > 0 ? "加入購物車" : "未定價"}
                 </Button>
               </div>
+              {preorder ? (
+                <p className="text-sm text-muted-foreground">
+                  預購須登入。訂金暫時為商品金額的 50%，運費及代購手續費留在尾款。預購不能和現貨放在同一購物車。
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="mt-6 text-sm text-muted-foreground">暫時未能購買</p>

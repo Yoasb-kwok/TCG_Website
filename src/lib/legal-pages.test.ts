@@ -48,7 +48,16 @@ test("keeps the confirmed windows, address, and section 5.4 wording", () => {
   assert.match(text, /落單後 24 小時內/);
   assert.match(text, /開賽前 12 小時/);
   assert.match(text, /未來 15 天/);
-  assert.match(text, /每消費滿 HKD \$1/);
+  assert.match(text, /每滿 HKD \$10 獲得 1 分/);
+  assert.equal(/每消費滿 HKD \$1/.test(text), false);
+  assert.match(text, /不設會員等級/);
+  assert.match(text, /結帳暫不開放以積分抵扣/);
+  assert.match(text, /尚未訂立多少積分等於港幣/);
+  assert.match(text, /訂金暫時為商品金額的 50%/);
+  assert.match(text, /上傳憑證不會延長這 24 小時/);
+  assert.match(text, /尾款轉帳不受這 24 小時限制/);
+  assert.match(text, /852 6609 4893/);
+  assert.equal(text.includes("會員折扣"), false);
   assert.match(text, /每年 12 月 31 日統一清零/);
   assert.match(text, /預設採用 順豐速運到付 \/ 滿指定金額包郵/);
   assert.match(text, /FPS 轉數快 \/ 銀行轉帳/);

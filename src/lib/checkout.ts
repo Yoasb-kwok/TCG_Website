@@ -63,3 +63,40 @@ export function toAbsoluteImageUrl(url: string | undefined, appUrl: string): str
 export function storefrontCheckoutManagedPayments(): { enabled: false } {
   return { enabled: false };
 }
+
+/**
+ * Shared Checkout Session body for storefront charges (full payment, pre-order
+ * deposit, or pre-order balance). Managed Payments stays off.
+ */
+export function storefrontCheckoutSessionParams(input: {
+  email: string;
+  lineItems: {
+    quantity: number;
+    price_data: {
+      currency: "hkd";
+      product_data: { name: string; images?: string[] };
+      unit_amount: number;
+    };
+  }[];
+  appUrl: string;
+  metadata: Record<string, string>;
+}): {
+  mode: "payment";
+  customer_email: string;
+  managed_payments: { enabled: false };
+  line_items: typeof input.lineItems;
+  success_url: string;
+  cancel_url: string;
+  metadata: Record<string, string>;
+} {
+  const appUrl = input.appUrl.replace(/\/$/, "");
+  return {
+    mode: "payment",
+    customer_email: input.email,
+    managed_payments: storefrontCheckoutManagedPayments(),
+    line_items: input.lineItems,
+    success_url: `${appUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${appUrl}/checkout/cancel`,
+    metadata: input.metadata,
+  };
+}

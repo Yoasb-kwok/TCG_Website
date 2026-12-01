@@ -8,7 +8,7 @@ const shipping = getLegalPage("shipping");
 
 export const metadata: Metadata = {
   title: "付款方式",
-  description: "網店付款以服務及購物條款為準：FPS 轉數快／銀行轉帳，並須於 24 小時內完成付款及上傳憑證。",
+  description: "網店付款以服務及購物條款為準：可選 Stripe 或 FPS 轉數快／銀行轉帳。標準單及訂金轉帳須於 24 小時內入帳，上傳憑證不會延長時限；尾款轉帳不受該 24 小時限制。",
 };
 
 export default function PaymentPage() {
