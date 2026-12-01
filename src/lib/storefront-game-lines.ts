@@ -1,0 +1,45 @@
+import { PRODUCT_TYPES } from "@/lib/constants";
+import {
+  CATALOG_GAMES,
+  DEFAULT_CATALOG_GAME,
+  type CatalogGameSlug,
+} from "@/lib/games";
+
+export const ALL_PRODUCTS_LABEL = "全部商品";
+export const ALL_PRODUCTS_HREF = "/products";
+export const COMING_SOON_LABEL = "敬請期待";
+
+export interface StorefrontGameLine {
+  slug: CatalogGameSlug;
+  label: string;
+  secondary?: string;
+  status: "live" | "soon";
+  href: string;
+}
+
+export interface PokemonTypeLink {
+  type: string;
+  label: string;
+  href: string;
+}
+
+/** Top-level game lines. Pokémon is live; every other line is navigation only. */
+export const STOREFRONT_GAME_LINES: readonly StorefrontGameLine[] = (
+  Object.entries(CATALOG_GAMES) as [CatalogGameSlug, (typeof CATALOG_GAMES)[CatalogGameSlug]][]
+).map(([slug, game]) => ({
+  slug,
+  label: game.label,
+  ...("secondary" in game ? { secondary: game.secondary } : {}),
+  status: game.supported ? "live" : "soon",
+  href: `/products?game=${slug}`,
+}));
+
+/**
+ * Shoppable Pokémon shelves. These are the current product types, not a
+ * series tree. Accessories stay on this list.
+ */
+export const POKEMON_TYPE_LINKS: readonly PokemonTypeLink[] = PRODUCT_TYPES.map((type) => ({
+  type: type.value,
+  label: type.label,
+  href: `/products?game=${DEFAULT_CATALOG_GAME}&type=${type.value}`,
+}));

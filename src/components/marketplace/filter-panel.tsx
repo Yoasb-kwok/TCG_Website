@@ -21,6 +21,7 @@ import {
   type FilterState,
 } from "@/lib/storefront-query";
 import type { ProductSort, ProductsResponse } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export type { FilterState };
 
@@ -32,6 +33,7 @@ interface FilterPanelProps {
   showSort?: boolean;
   /** Keeps the desktop column and the mobile sheet from sharing checkbox ids. */
   idPrefix?: string;
+  className?: string;
 }
 
 function FrameTrigger({ children }: { children: React.ReactNode }) {
@@ -83,6 +85,7 @@ export function FilterPanel({
   maxPrice = STOREFRONT_MAX_PRICE,
   showSort = true,
   idPrefix = "filter",
+  className,
 }: FilterPanelProps) {
   const fieldId = (name: string) => `${idPrefix}-${name}`;
   const { grouped } = usePublicTaxonomy();
@@ -113,7 +116,7 @@ export function FilterPanel({
   ];
 
   return (
-    <aside className="flex w-full flex-col gap-6 rounded-[16px] bg-white p-6 xl:w-[248px]">
+    <aside className={cn("flex w-full flex-col gap-6 rounded-[16px] bg-white p-6 xl:w-[248px]", className)}>
       <h2 className="text-[20px] font-medium leading-[1.45] text-trtcg-ink">篩選</h2>
 
       {showSort ? (
