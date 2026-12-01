@@ -7,7 +7,7 @@ import {
   POKEMON_TCG_CATEGORY,
 } from "./storefront-categories";
 
-test("Pokémon TCG is the only L1 game in the product menu", () => {
+test("Pokémon TCG stays the live catalog entry", () => {
   assert.equal(POKEMON_TCG_CATEGORY.label, "Pokémon TCG");
   assert.equal(POKEMON_TCG_CATEGORY.href, "/products?game=pokemon");
 });

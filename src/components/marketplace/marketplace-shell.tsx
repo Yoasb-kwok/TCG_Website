@@ -13,7 +13,9 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { CatalogHitStrip } from "@/components/catalog/catalog-hit-strip";
+import { ComingSoonGame } from "@/components/marketplace/coming-soon-game";
 import { FilterPanel } from "@/components/marketplace/filter-panel";
+import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { ProductsLoading } from "@/components/marketplace/products-loading";
 import { CatalogProductCard } from "@/components/marketplace/catalog-product-card";
 import { homeContainer } from "@/components/home/home-layout";
@@ -70,9 +72,11 @@ export function MarketplaceShell({
   const serverMatch = activeKey === initialKey ? { key: initialKey, data: initialData } : null;
   const shown = catalogForRequest(serverMatch ?? result, activeKey);
   const catalogReady = shown !== null;
+  const game = catalogGame(searchParams.get("game"));
+  const comingSoon = Boolean(game && !game.supported);
 
   useEffect(() => {
-    if (catalogReady) return;
+    if (catalogReady || comingSoon) return;
     const controller = new AbortController();
     let cancelled = false;
     const key = activeKey;
@@ -94,7 +98,7 @@ export function MarketplaceShell({
       cancelled = true;
       controller.abort();
     };
-  }, [activeKey, catalogReady]);
+  }, [activeKey, catalogReady, comingSoon]);
 
   const changeFilters = (next: FilterState) => {
     setFilters(next);
@@ -107,8 +111,6 @@ export function MarketplaceShell({
   };
 
   const searchQuery = searchParams.get("search")?.trim() ?? "";
-  const game = catalogGame(searchParams.get("game"));
-  const unsupportedGame = Boolean(game && !game.supported);
   const filterSource = shown ?? result.data;
   const categoryCaption = describeProductCategoryQuery({
     type: searchParams.get("type"),
@@ -164,35 +166,44 @@ export function MarketplaceShell({
         <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">
           {searchQuery ? `搜尋「${searchQuery}」` : game ? game.label : "商品"}
         </h1>
-        {categoryCaption && !preorderListing && (
+        {game?.secondary && !searchQuery ? (
+          <p className="text-[16px] leading-[1.65] text-trtcg-muted">{game.secondary}</p>
+        ) : null}
+        {categoryCaption && !preorderListing && !comingSoon && (
           <p className="text-[16px] leading-[1.65] text-trtcg-muted">分類：{categoryCaption}</p>
         )}
-        {shown && (
+        {shown && !comingSoon && (
           <p className="text-[16px] leading-[1.65] text-trtcg-muted">
-            {unsupportedGame
-              ? "此遊戲尚未上架，暫時只提供 Pokémon TCG。"
-              : searchQuery
-                ? `找到 ${shown.total} 件相關商品${
-                    shown.catalog && shown.catalog.total > 0 ? `，卡表 ${shown.catalog.total} 張` : ""
-                  }`
-                : `共 ${shown.total} 件商品`}
+            {searchQuery
+              ? `找到 ${shown.total} 件相關商品${
+                  shown.catalog && shown.catalog.total > 0 ? `，卡表 ${shown.catalog.total} 張` : ""
+                }`
+              : `共 ${shown.total} 件商品`}
           </p>
         )}
       </div>
 
       <div className="flex flex-col items-start gap-8 xl:flex-row">
-        <div className="hidden shrink-0 xl:block">
-          {filterSource && (
-            <FilterPanel
-              filters={activeFilters}
-              onChange={changeFilters}
-              availableFilters={filterSource.filters}
-              idPrefix="desk"
-            />
-          )}
+        <div className="flex w-full min-w-0 shrink-0 flex-col gap-6 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:w-[248px] xl:overflow-x-hidden xl:overflow-y-auto">
+          <GameLineNav idPrefix="desk" listClassName="max-h-80 overflow-y-auto xl:max-h-none xl:overflow-visible" />
+          {!comingSoon && filterSource ? (
+            <div className="hidden xl:block">
+              <FilterPanel
+                filters={activeFilters}
+                onChange={changeFilters}
+                availableFilters={filterSource.filters}
+                idPrefix="desk"
+                className="xl:w-full"
+              />
+            </div>
+          ) : null}
         </div>
 
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-6" data-product-list={shown ? "ready" : "pending"}>
+        <div className="flex w-full min-w-0 flex-1 flex-col gap-6" data-product-list={comingSoon ? "coming-soon" : shown ? "ready" : "pending"}>
+          {comingSoon && game ? (
+            <ComingSoonGame game={game} />
+          ) : (
+          <>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Sheet>
               <SheetTrigger
@@ -203,7 +214,7 @@ export function MarketplaceShell({
                   </Button>
                 }
               />
-              <SheetContent side="left" className="w-80 border-[#e7e1d6] bg-[#f7f5ef] text-[#0a0a09]">
+              <SheetContent side="left" className="w-80 overflow-y-auto border-[#e7e1d6] bg-[#f7f5ef] text-[#0a0a09]">
                 <SheetHeader>
                   <SheetTitle>篩選</SheetTitle>
                 </SheetHeader>
@@ -247,11 +258,9 @@ export function MarketplaceShell({
               )}
               {shown.products.length === 0 ? (
                 <p className="py-24 text-center text-muted-foreground">
-                  {unsupportedGame
-                    ? "此遊戲尚未上架"
-                    : shown.catalog && shown.catalog.total > 0
-                      ? "沒有上架商品。上面是卡表對照。"
-                      : "沒有符合條件的商品"}
+                  {shown.catalog && shown.catalog.total > 0
+                    ? "沒有上架商品。上面是卡表對照。"
+                    : "沒有符合條件的商品"}
                 </p>
               ) : (
                 <>
@@ -289,6 +298,8 @@ export function MarketplaceShell({
             </>
           ) : (
             <ProductsLoading />
+          )}
+          </>
           )}
         </div>
       </div>

@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { POKEMON_TCG_CATEGORY } from "@/lib/storefront-categories";
+import { GameLineNav } from "@/components/marketplace/game-line-nav";
 
 interface MegaMenuProps {
   open: boolean;
@@ -59,16 +58,15 @@ export function MegaMenu({ open, onClose, onPointerEnter, onPointerLeave }: Mega
       onMouseLeave={onPointerLeave}
     >
       <div className="mx-auto flex max-w-[1280px] gap-8 px-4 py-6 sm:px-6 xl:px-0">
-        <div className="w-52 shrink-0">
-          <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-muted-foreground">遊戲</p>
-          <Link
-            id="storefront-game-link"
-            href={POKEMON_TCG_CATEGORY.href}
-            className="flex items-center rounded-md bg-muted px-3 py-2 text-sm font-medium text-foreground transition hover:bg-trtcg-paper"
-            onClick={onClose}
-          >
-            {POKEMON_TCG_CATEGORY.label}
-          </Link>
+        <div className="w-72 shrink-0">
+          <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-muted-foreground">遊戲</p>
+          <GameLineNav
+            linkId="storefront-game-link"
+            idPrefix="mega"
+            onNavigate={onClose}
+            showHeading={false}
+            listClassName="max-h-[26rem] overflow-y-auto"
+          />
         </div>
         <div className="relative hidden min-h-[26rem] flex-1 overflow-hidden rounded-lg border border-border bg-muted/30 md:block">
           {banner?.image ? (

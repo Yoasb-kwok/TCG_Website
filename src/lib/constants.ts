@@ -63,8 +63,8 @@ export const NAV_ITEMS: {
 ];
 
 /**
- * 已上架遊戲。One Piece / Lorcana 尚未有商品，選單先不顯示。
- * 前台「商品」選單會改用目錄裡實際有的分類；這份是讀不到目錄時的後備。
+ * 讀不到目錄時的 Pokémon 後備分類。
+ * 其他遊戲線在店面選單顯示為敬請期待，不寫入商品。
  */
 export const PRODUCT_CATEGORIES = [
   {

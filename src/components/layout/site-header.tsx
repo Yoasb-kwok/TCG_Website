@@ -23,7 +23,7 @@ import { storefrontIconButton } from "@/components/home/home-layout";
 import { useCart } from "@/providers/cart-provider";
 import { NAV_ITEMS, SITE_BRAND } from "@/lib/constants";
 import type { ResolvedSocialLink } from "@/lib/social";
-import { POKEMON_TCG_CATEGORY } from "@/lib/storefront-categories";
+import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { cn } from "@/lib/utils";
 
 export function SiteHeader({ socialLinks }: { socialLinks: ResolvedSocialLink[] }) {
@@ -327,7 +327,7 @@ function SiteHeaderView({
                 </button>
                 {productsOpen && (
                   <div
-                    className="border-l border-white/15 pb-2 pl-3 text-[#0a0a09]"
+                    className="max-h-80 overflow-y-auto rounded-md bg-[#f7f5ef] py-2 text-[#0a0a09]"
                     style={{
                       ["--foreground" as string]: "#0a0a09",
                       ["--muted-foreground" as string]: "#625f58",
@@ -335,14 +335,12 @@ function SiteHeaderView({
                       ["--background" as string]: "#f7f5ef",
                     }}
                   >
-                    <Link
-                      id="storefront-game-link-mobile"
-                      href={POKEMON_TCG_CATEGORY.href}
-                      className="block rounded bg-[#f7f5ef] px-2 py-2 text-sm font-medium text-[#0a0a09] transition hover:bg-trtcg-paper"
-                      onClick={closeMenus}
-                    >
-                      {POKEMON_TCG_CATEGORY.label}
-                    </Link>
+                    <GameLineNav
+                      linkId="storefront-game-link-mobile"
+                      idPrefix="mobile"
+                      onNavigate={closeMenus}
+                      showHeading={false}
+                    />
                   </div>
                 )}
               </div>
