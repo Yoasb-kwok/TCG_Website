@@ -48,6 +48,7 @@ export async function lookupPosScan(raw: string): Promise<PosLookupMatch | null>
         stock: variant.stock,
         buybackPrice: variant.buybackPrice,
         targetBuybackQty: variant.targetBuybackQty,
+        needsBuyback: variant.needsBuyback,
         sku: variant.sku,
         barcode: variant.barcode,
       })),

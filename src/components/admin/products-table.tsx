@@ -16,7 +16,11 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { SearchInput } from "@/components/ui/search-input";
 import { SEARCH_BAR_SELECT_CLASS } from "@/lib/search-bar-styles";
-import { catalogBuybackPriceLabel, catalogTargetBuybackQtyLabel } from "@/lib/buyback-catalog";
+import {
+  catalogBuybackPriceLabel,
+  catalogNeedsBuybackLabel,
+  catalogTargetBuybackQtyLabel,
+} from "@/lib/buyback-catalog";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import { cn } from "@/lib/utils";
@@ -41,6 +45,7 @@ export interface AdminProduct {
     stock: number;
     buybackPrice?: number | null;
     targetBuybackQty?: number | null;
+    needsBuyback?: boolean;
     condition: string;
     isFoil: boolean;
     sku?: string;
@@ -362,6 +367,8 @@ export function ProductsTable() {
                           {catalogBuybackPriceLabel(v.buybackPrice)}
                           {" · "}
                           {catalogTargetBuybackQtyLabel(v.targetBuybackQty)}
+                          {" · "}
+                          {catalogNeedsBuybackLabel(v.needsBuyback)}
                         </p>
                       </div>
                     </div>

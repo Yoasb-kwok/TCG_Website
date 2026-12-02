@@ -7,8 +7,10 @@ import {
   catalogBuybackPatch,
   catalogBuybackPayload,
   catalogBuybackPriceLabel,
+  catalogNeedsBuybackLabel,
   catalogTargetBuybackQtyLabel,
   parseCatalogBuybackPrice,
+  parseNeedsBuyback,
   parseTargetBuybackQty,
 } from "./buyback-catalog";
 import { prepareBuyback } from "./pos-buyback";
@@ -20,6 +22,7 @@ describe("catalog buyback offer", () => {
     if (!blank.ok) return;
     assert.equal(blank.buybackPrice, null);
     assert.equal(blank.targetBuybackQty, null);
+    assert.equal(blank.needsBuyback, false);
 
     const priced = catalogBuybackPayload("12.555", 4);
     assert.equal(priced.ok, true);
@@ -45,6 +48,27 @@ describe("catalog buyback offer", () => {
 
     const cleared = catalogBuybackPatch({ buybackPrice: null, targetBuybackQty: "" });
     assert.deepEqual(cleared, { ok: true, data: { buybackPrice: null, targetBuybackQty: null } });
+
+    const flagOnly = catalogBuybackPatch({ needsBuyback: true });
+    assert.deepEqual(flagOnly, { ok: true, data: { needsBuyback: true } });
+    const flagOff = catalogBuybackPatch({ needsBuyback: null });
+    assert.deepEqual(flagOff, { ok: true, data: { needsBuyback: false } });
+  });
+
+  it("stores 是否需回收 separately from price and quantity", () => {
+    const flagged = catalogBuybackPayload("", "", true);
+    assert.equal(flagged.ok, true);
+    if (!flagged.ok) return;
+    assert.equal(flagged.needsBuyback, true);
+    assert.equal(flagged.buybackPrice, null);
+    assert.equal(flagged.targetBuybackQty, null);
+
+    assert.equal(parseNeedsBuyback(false).ok, true);
+    assert.equal(parseNeedsBuyback("true").ok, false);
+    assert.equal(parseNeedsBuyback(1).ok, false);
+    assert.equal(catalogNeedsBuybackLabel(true), "是否需回收 是");
+    assert.equal(catalogNeedsBuybackLabel(false), "是否需回收 否");
+    assert.equal(catalogNeedsBuybackLabel(undefined), "是否需回收 否");
   });
 
   it("labels the standing offer for staff, including an unset offer", () => {

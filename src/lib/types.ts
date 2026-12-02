@@ -17,6 +17,8 @@ export interface ProductVariant {
   buybackPrice?: number | null;
   /** Target quantity the shop hopes to buy. Null or omitted means unset. */
   targetBuybackQty?: number | null;
+  /** 是否需回收。與回收價、希望回收數量獨立。未設定時當作否。 */
+  needsBuyback?: boolean;
   sku: string;
   /** 未設定時為 null 或缺省 */
   barcode?: string | null;
