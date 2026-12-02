@@ -297,7 +297,7 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
                   {loading ? "處理中…" : paymentMethod === "TRANSFER" ? "以轉帳下單" : "以 Stripe 結帳"}
                 </Button>
                 <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                  未選付款方式時會當作 Stripe。結帳不能用積分抵扣。
+                  未選付款方式時會當作 Stripe。會員積分現時暫停，不會送出積分抵扣。
                 </p>
                 <Link href="/cart" onClick={() => setIsOpen(false)} className="mt-2 block text-center text-sm text-trtcg-ink underline-offset-4 hover:underline">
                   查看購物車頁

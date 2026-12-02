@@ -53,6 +53,9 @@ export type CheckoutQuote = {
   balanceHkd: number;
   chargeNowHkd: number;
   chargeNowCents: number;
+  /** Set only after quoteRedemption. Absent means no points were applied. */
+  pointsRedeemed?: number;
+  pointsRedeemedHkd?: number;
   /** Transfer standard orders reserve stock at creation. Stripe reserves on payment. */
   reserveStock: boolean;
   /** Present only for a Stripe charge. Transfer never creates a Checkout Session. */
@@ -148,6 +151,25 @@ export function quoteCheckout(input: {
   };
 }
 
+/** Lowers the amount due by HK$1 per point. Does not change eligible merchandise. */
+export function applyRedemptionToQuote(
+  quote: CheckoutQuote,
+  redeemed: { points: number; hkd: number },
+): CheckoutQuote {
+  if (!(redeemed.hkd > 0) || !(redeemed.points > 0)) {
+    return { ...quote, pointsRedeemed: 0, pointsRedeemedHkd: 0 };
+  }
+  const cents = Math.min(quote.chargeNowCents, hkdToCents(redeemed.hkd));
+  const chargeNowCents = quote.chargeNowCents - cents;
+  return {
+    ...quote,
+    chargeNowCents,
+    chargeNowHkd: centsToHkd(chargeNowCents),
+    pointsRedeemed: redeemed.points,
+    pointsRedeemedHkd: centsToHkd(cents),
+  };
+}
+
 export function stripeLineItems(quote: CheckoutQuote): {
   quantity: number;
   price_data: {
@@ -156,6 +178,21 @@ export function stripeLineItems(quote: CheckoutQuote): {
     unit_amount: number;
   };
 }[] {
+  if ((quote.pointsRedeemedHkd ?? 0) > 0 && quote.kind === "STANDARD") {
+    return [
+      {
+        quantity: 1,
+        price_data: {
+          currency: "hkd",
+          product_data: {
+            name: `本次應付（已用 ${quote.pointsRedeemed} 分抵 HK$${quote.pointsRedeemedHkd}）`,
+          },
+          unit_amount: quote.chargeNowCents,
+        },
+      },
+    ];
+  }
+
   if (quote.kind === "PREORDER") {
     const percent = Math.round(quote.depositRate * 100);
     return [

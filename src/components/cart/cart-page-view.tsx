@@ -284,7 +284,7 @@ export function CartPageView() {
                     : "以 Stripe 結帳"}
             </FoundationButton>
             <p className="text-[13px] leading-[1.6] text-trtcg-muted">
-              未選付款方式時，結帳會當作 Stripe。這裡會送出你選的方式，不會送出積分抵扣。
+              未選付款方式時，結帳會當作 Stripe。這裡會送出你選的方式。會員積分現時暫停，不會送出積分抵扣。
             </p>
           </aside>
         </div>

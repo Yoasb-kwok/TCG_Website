@@ -3,6 +3,7 @@ import test from "node:test";
 import { CUSTOMER_SERVICE_EMAIL_PLACEHOLDER, STORE_WHATSAPP_DISPLAY } from "./preorder";
 import {
   EARN_RULE_COPY,
+  POINTS_CLOSED_COPY,
   PREORDER_RULES_COPY,
   TRANSFER_RULES_COPY,
   buildCheckoutBody,
@@ -26,14 +27,19 @@ const payee = {
 
 test("keeps the decided earn, transfer, and pre-order sentences", () => {
   const earn = EARN_RULE_COPY.join("\n");
-  assert.match(earn, /每滿 HK\$10 獲得 1 分/);
+  const closed = POINTS_CLOSED_COPY.join("\n");
+  assert.match(closed, /現時暫停/);
+  assert.match(closed, /不會顯示餘額/);
+  assert.match(earn, /每滿 HK\$100 獲得 1 分/);
+  assert.equal(/每滿 HK\$10 獲得 1 分/.test(earn), false);
   assert.match(earn, /訂單完成/);
   assert.match(earn, /運費、代購手續費及指定特價品/);
   assert.match(earn, /訪客/);
-  assert.match(earn, /暫不能用積分抵扣/);
-  assert.match(earn, /尚未訂立多少積分等於港幣 1 元/);
+  assert.match(earn, /1 分可抵港幣 1 元/);
+  assert.match(earn, /暫停期間結帳不能抵扣/);
   assert.match(earn, /12 月 31 日/);
-  assert.match(earn, /不設會員等級/);
+  assert.match(earn, /金卡、黑卡、鑽石卡/);
+  assert.match(earn, /未設定齊全之前不會套用任何會員卡/);
   assert.equal(earn.includes("會員折扣"), false);
 
   const transfer = TRANSFER_RULES_COPY.join("\n");

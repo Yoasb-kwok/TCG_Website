@@ -1,12 +1,34 @@
 import { centsToHkd, comingYearEndDate, hkdToCents, hktYear, yearEndCutoff } from "./money";
+import {
+  resolveMembershipTier,
+  thresholdsApply,
+  UNSET_TIER_THRESHOLDS,
+  type MembershipTierName,
+  type TierThresholds,
+} from "./tier-settings";
 
 /**
- * Single tier. 1 point per HK$10 of eligible spend, rounded down.
+ * Closed unless MEMBERSHIP_POINTS_OPEN is exactly "1".
+ * Unset, empty, "true", "yes", and "0" all stay closed.
+ * Do not set this in Vercel from this change.
+ */
+export const MEMBERSHIP_POINTS_OPEN_ENV = "MEMBERSHIP_POINTS_OPEN";
+
+export function membershipPointsOpen(flag: string | undefined = process.env.MEMBERSHIP_POINTS_OPEN): boolean {
+  return flag === "1";
+}
+
+/**
+ * New earn rule, used only for earns created while the programme is open:
+ * 1 point per HK$100 of eligible spend, rounded down.
+ * Phase 2 rows that already used 1 point per HK$10 stay as written.
  * Shipping, proxy fees, and designated-sale lines are not eligible.
- * Points are not redeemed at checkout. Boss has not set a HK$ rate for that.
+ * Redemption, when open, is 1 point = HK$1. No other rate.
  */
 export const POINTS_PER_BLOCK = 1;
-export const ELIGIBLE_HKD_PER_BLOCK = 10;
+export const ELIGIBLE_HKD_PER_BLOCK = 100;
+export const LEGACY_ELIGIBLE_HKD_PER_BLOCK = 10;
+export const HKD_PER_REDEEMED_POINT = 1;
 export const ELIGIBLE_CENTS_PER_BLOCK = ELIGIBLE_HKD_PER_BLOCK * 100;
 
 export type SpendLine = {
@@ -61,11 +83,14 @@ export type PointsSnapshot = {
   timezone: "Asia/Hong_Kong";
   earnRule: {
     pointsPerBlock: 1;
-    eligibleHkdPerBlock: 10;
+    eligibleHkdPerBlock: 100;
     rounding: "floor";
   };
-  redemptionEnabled: false;
-  tier: "single";
+  /** Mirrors the closed flag. Customers do not receive this object while closed. */
+  redemptionEnabled: boolean;
+  redemption: { hkdPerPoint: 1; enabled: boolean };
+  tier: MembershipTierName | null;
+  tiersApply: boolean;
 };
 
 type Lot = { orderId: string | null; remaining: number; createdAt: string };
@@ -185,10 +210,39 @@ export function merchandiseRefundAmount(
   };
 }
 
-/** floor(eligible HKD / 10). HK$9.99 earns 0. HK$10 earns 1. HK$25 earns 2. */
-export function pointsForEligibleCents(eligibleCents: number): number {
+/** floor(eligible cents / (block HKD * 100)). New earns use HK$100. */
+export function pointsForEligibleCentsAt(eligibleCents: number, blockHkd: number): number {
   if (!Number.isFinite(eligibleCents) || eligibleCents <= 0) return 0;
-  return Math.floor(eligibleCents / ELIGIBLE_CENTS_PER_BLOCK) * POINTS_PER_BLOCK;
+  if (!Number.isFinite(blockHkd) || blockHkd <= 0) return 0;
+  return Math.floor(eligibleCents / (blockHkd * 100)) * POINTS_PER_BLOCK;
+}
+
+/** floor(eligible HKD / 100). HK$99.99 earns 0. HK$100 earns 1. HK$250 earns 2. */
+export function pointsForEligibleCents(eligibleCents: number): number {
+  return pointsForEligibleCentsAt(eligibleCents, ELIGIBLE_HKD_PER_BLOCK);
+}
+
+/**
+ * The block size written onto an existing EARN row.
+ * A Phase 2 row (1 per HK$10) does not match the new floor, so it stays on 10.
+ * Returns null when the row cannot be classified; callers must not convert it.
+ */
+export function inferEarnBlockHkd(
+  entry: Pick<LedgerEntry, "type" | "delta" | "eligibleHkd" | "note">,
+): number | null {
+  if (entry.type !== "EARN" || entry.delta <= 0) return null;
+  const noteMatch = /\/\s*(\d+)/.exec(entry.note ?? "");
+  if (noteMatch) {
+    const block = Number(noteMatch[1]);
+    if (block === LEGACY_ELIGIBLE_HKD_PER_BLOCK || block === ELIGIBLE_HKD_PER_BLOCK) return block;
+  }
+  if (entry.eligibleHkd == null || !Number.isFinite(entry.eligibleHkd)) return null;
+  const cents = hkdToCents(entry.eligibleHkd);
+  const legacy = pointsForEligibleCentsAt(cents, LEGACY_ELIGIBLE_HKD_PER_BLOCK);
+  const current = pointsForEligibleCentsAt(cents, ELIGIBLE_HKD_PER_BLOCK);
+  if (entry.delta === legacy && entry.delta !== current) return LEGACY_ELIGIBLE_HKD_PER_BLOCK;
+  if (entry.delta === current && entry.delta !== legacy) return ELIGIBLE_HKD_PER_BLOCK;
+  return null;
 }
 
 export function pointsForEligibleHkd(eligibleHkd: number): number {
@@ -209,8 +263,12 @@ export function planEarnOnComplete(input: {
   entries: LedgerEntry[];
   entryId: string;
   now: Date;
+  /** Defaults to the process flag, which is closed unless it is exactly "1". */
+  pointsOpen?: boolean;
 }): { entry: LedgerEntry | null; reason: string; points: number } {
   const { order, entries, now } = input;
+  const pointsOpen = input.pointsOpen ?? membershipPointsOpen();
+  if (!pointsOpen) return { entry: null, reason: "points_closed", points: 0 };
   if (order.status !== "COMPLETED") return { entry: null, reason: "not_complete", points: 0 };
   if (!order.paid) return { entry: null, reason: "unpaid", points: 0 };
   if (order.kind === "PREORDER" && order.preorderPhase !== "COMPLETED" && order.preorderPhase !== "BALANCE_PAID") {
@@ -244,7 +302,8 @@ export function planEarnOnComplete(input: {
 
 /**
  * Claw back points that the refunded eligible spend no longer supports.
- * floor(remaining eligible / 10) is what the order may still keep.
+ * floor(remaining eligible / that order's own block) is what the order may still keep.
+ * A Phase 2 earn (block 10) is not re-rated at 100.
  * Never reduces the balance below zero and never consumes another order's lots.
  * Shortfall is recorded, not carried as debt.
  */
@@ -276,7 +335,14 @@ export function planClawback(input: {
   const alreadyClawed = entries
     .filter((entry) => entry.type === "CLAWBACK" && entry.orderId === order.id)
     .reduce((sum, entry) => sum + Math.max(0, -entry.delta), 0);
-  const targetRetain = Math.min(earned, pointsForEligibleCents(remainingCents));
+  const earnEntry = entries.find(
+    (entry) => entry.type === "EARN" && entry.orderId === order.id && entry.userId === order.userId,
+  );
+  const block = earnEntry ? inferEarnBlockHkd(earnEntry) : ELIGIBLE_HKD_PER_BLOCK;
+  const targetRetain =
+    earnEntry && block == null && remainingCents > 0
+      ? earned
+      : Math.min(earned, pointsForEligibleCentsAt(remainingCents, block ?? ELIGIBLE_HKD_PER_BLOCK));
   const requested = Math.max(0, earned - targetRetain - alreadyClawed);
   const live = order.userId ? orderLotRemaining(entries, order.userId, order.id) : 0;
   const applied = Math.min(requested, live);
@@ -411,8 +477,16 @@ export function planExpiry(input: {
  * The programme zeroes every unused point on 31 Dec, so the amount expiring
  * on the coming year-end is the whole current balance.
  */
-export function pointsSnapshot(entries: LedgerEntry[], userId: string, now: Date): PointsSnapshot {
+export function pointsSnapshot(
+  entries: LedgerEntry[],
+  userId: string,
+  now: Date,
+  input?: { spendHkd?: number; thresholds?: TierThresholds; pointsOpen?: boolean },
+): PointsSnapshot {
   const balance = balanceOf(entries, userId);
+  const open = input?.pointsOpen ?? membershipPointsOpen();
+  const thresholds = input?.thresholds ?? UNSET_TIER_THRESHOLDS;
+  const tiersApply = thresholdsApply(thresholds);
   return {
     balance,
     expiringPoints: balance,
@@ -423,9 +497,174 @@ export function pointsSnapshot(entries: LedgerEntry[], userId: string, now: Date
       eligibleHkdPerBlock: ELIGIBLE_HKD_PER_BLOCK,
       rounding: "floor",
     },
-    redemptionEnabled: false,
-    tier: "single",
+    redemptionEnabled: open,
+    redemption: { hkdPerPoint: HKD_PER_REDEEMED_POINT, enabled: open },
+    tier: tiersApply ? resolveMembershipTier(input?.spendHkd ?? 0, thresholds) : null,
+    tiersApply,
   };
+}
+
+export type ClosedCustomerPoints = {
+  open: false;
+  earnEnabled: false;
+  redemptionEnabled: false;
+  tier: null;
+  tiersApply: false;
+};
+
+/** Customer payload while the programme is closed. No balance, ledger, or rate to spend. */
+export function closedCustomerPoints(): ClosedCustomerPoints {
+  return {
+    open: false,
+    earnEnabled: false,
+    redemptionEnabled: false,
+    tier: null,
+    tiersApply: false,
+  };
+}
+
+export function customerPointsResponse(input: {
+  open: boolean;
+  snapshot: PointsSnapshot & {
+    recent?: { id: string; type: string; delta: number; orderId: string | null; note: string | null; createdAt: string }[];
+    tierSpendHkd?: number;
+  };
+}): ClosedCustomerPoints | (PointsSnapshot & { open: true; earnEnabled: true; recent: NonNullable<(typeof input.snapshot)["recent"]>; tierSpendHkd: number }) {
+  if (!input.open) return closedCustomerPoints();
+  const { recent = [], tierSpendHkd = 0, ...snapshot } = input.snapshot;
+  return {
+    open: true,
+    earnEnabled: true,
+    ...snapshot,
+    recent,
+    tierSpendHkd,
+  };
+}
+
+/** 1 point = HK$1. Does not invent another rate. */
+export function quoteRedemption(input: {
+  points: number;
+  balance: number;
+  chargeHkd: number;
+}):
+  | { ok: true; points: number; hkd: number; chargeAfterHkd: number }
+  | { ok: false; error: string } {
+  if (!Number.isInteger(input.points) || input.points < 0) {
+    return { ok: false, error: "抵扣積分必須為 0 或以上的整數" };
+  }
+  const chargeCents = Math.max(0, hkdToCents(input.chargeHkd));
+  if (input.points === 0) {
+    return { ok: true, points: 0, hkd: 0, chargeAfterHkd: centsToHkd(chargeCents) };
+  }
+  if (!Number.isInteger(input.balance) || input.points > input.balance) {
+    return { ok: false, error: "積分餘額不足" };
+  }
+  const hkdCents = hkdToCents(input.points * HKD_PER_REDEEMED_POINT);
+  if (hkdCents > chargeCents) {
+    return { ok: false, error: "抵扣金額不能超過今次應付金額" };
+  }
+  return {
+    ok: true,
+    points: input.points,
+    hkd: centsToHkd(hkdCents),
+    chargeAfterHkd: centsToHkd(chargeCents - hkdCents),
+  };
+}
+
+export function parsePointsToRedeem(value: unknown): { ok: true; points: number } | { ok: false; error: string } {
+  if (value == null || value === "" || value === 0 || value === "0") return { ok: true, points: 0 };
+  const points = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  if (!Number.isInteger(points) || points < 0) {
+    return { ok: false, error: "抵扣積分必須為 0 或以上的整數" };
+  }
+  return { ok: true, points };
+}
+
+/** While closed, any redeem request is rejected and no discount is applied. */
+export function customerRedemptionGate(
+  value: unknown,
+  open = membershipPointsOpen(),
+): { ok: true; points: number } | { ok: false; status: 400; error: string } {
+  const parsed = parsePointsToRedeem(value);
+  if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
+  if (parsed.points > 0 && !open) {
+    return { ok: false, status: 400, error: "會員積分暫停，暫時不能抵扣。" };
+  }
+  return { ok: true, points: parsed.points };
+}
+
+export function planRedeem(input: {
+  userId: string;
+  entries: LedgerEntry[];
+  points: number;
+  chargeHkd: number;
+  orderId: string;
+  entryId: string;
+  now: Date;
+  pointsOpen?: boolean;
+}):
+  | { ok: true; points: number; hkd: number; chargeAfterHkd: number; entry: LedgerEntry | null }
+  | { ok: false; error: string } {
+  const open = input.pointsOpen ?? membershipPointsOpen();
+  if (!open && input.points > 0) return { ok: false, error: "會員積分暫停，暫時不能抵扣。" };
+  const balance = balanceOf(input.entries, input.userId);
+  const quote = quoteRedemption({ points: input.points, balance, chargeHkd: input.chargeHkd });
+  if (!quote.ok) return quote;
+  if (quote.points === 0) {
+    return { ok: true, points: 0, hkd: 0, chargeAfterHkd: quote.chargeAfterHkd, entry: null };
+  }
+  return {
+    ok: true,
+    points: quote.points,
+    hkd: quote.hkd,
+    chargeAfterHkd: quote.chargeAfterHkd,
+    entry: {
+      id: input.entryId,
+      userId: input.userId,
+      type: "ADJUST",
+      delta: -quote.points,
+      eligibleHkd: quote.hkd,
+      orderId: input.orderId,
+      note: `redeem ${quote.points} point = HK$${quote.hkd}`,
+      idempotencyKey: `redeem:${input.orderId}`,
+      createdAt: input.now.toISOString(),
+    },
+  };
+}
+
+/**
+ * While closed, a refund still records eligible HKD but does not append a ledger row.
+ * The original EARN row is left untouched.
+ */
+export function ledgerClawbackForRefund(
+  input: Parameters<typeof planClawback>[0] & { pointsOpen?: boolean },
+): ReturnType<typeof planClawback> {
+  const { pointsOpen, ...rest } = input;
+  const planned = planClawback(rest);
+  const open = pointsOpen ?? membershipPointsOpen();
+  if (open) return planned;
+  return {
+    ...planned,
+    requested: 0,
+    applied: 0,
+    shortfall: 0,
+    entry: null,
+    reason: "points_closed",
+  };
+}
+
+/** Eligible merchandise left on a completed, paid member order. Guests and deposits contribute 0. */
+export function completedEligibleHkd(order: PointsOrder): number {
+  if (order.status !== "COMPLETED" || !order.paid || !order.userId) return 0;
+  if (order.kind === "PREORDER" && order.preorderPhase !== "COMPLETED" && order.preorderPhase !== "BALANCE_PAID") {
+    return 0;
+  }
+  return centsToHkd(remainingEligibleCents(order));
+}
+
+export function lifetimeEligibleSpendHkd(orders: readonly PointsOrder[]): number {
+  const cents = orders.reduce((sum, order) => sum + hkdToCents(completedEligibleHkd(order)), 0);
+  return centsToHkd(cents);
 }
 
 export function authorizeOwnPoints(

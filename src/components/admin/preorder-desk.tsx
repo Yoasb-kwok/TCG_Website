@@ -238,7 +238,7 @@ export function PreorderDesk() {
       });
       const data = await readJson(res);
       if (!res.ok) throw new Error(errorText(res.status, data, "未能標記完成"));
-      setMessage("已標記完成。積分只會在原本已付款或已寄出的訂單入帳。");
+      setMessage("已標記完成。會員積分暫停期間不會入帳。");
       await loadLists();
     } catch (err) {
       setError(err instanceof Error ? err.message : "未能標記完成");

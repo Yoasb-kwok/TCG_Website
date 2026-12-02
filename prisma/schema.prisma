@@ -432,6 +432,19 @@ model PointsLedgerEntry {
   @@index([orderId])
 }
 
+/**
+ * 金卡／黑卡／鑽石卡的消費額門檻（港幣）。
+ * 三欄都是 NULL，直到職員在後台寫入。沒有預設金額。
+ * 未三欄齊全且嚴格遞增之前，程式不會套用任何會員卡。
+ */
+model MembershipTierSettings {
+  id         String   @id @default("default")
+  goldHkd    Float?
+  blackHkd   Float?
+  diamondHkd Float?
+  updatedAt  DateTime @updatedAt
+}
+
 model Tournament {
   id           String                   @id @default(uuid())
   title        String

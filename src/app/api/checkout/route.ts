@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { resolveShippingMethod, storefrontCheckoutSessionParams, toAbsoluteImageUrl } from "@/lib/checkout";
 import {
+  applyRedemptionToQuote,
   quoteCheckout,
   resolvePaymentMethod,
   resolveProxyFee,
   stripeLineItems,
   type QuoteLine,
 } from "@/lib/phase2/checkout-quote";
+import { customerRedemptionGate } from "@/lib/phase2/points";
 import { preorderDepositRate } from "@/lib/phase2/preorder";
-import { createStorefrontOrder } from "@/lib/phase2/store";
+import { createStorefrontOrder, previewRedemption } from "@/lib/phase2/store";
 import {
   TRANSFER_PROOF_MAX_BYTES,
   TRANSFER_PROOF_TYPES,
@@ -105,11 +107,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "資料格式不正確" }, { status: 400 });
   }
 
-  if (body.pointsToRedeem != null && body.pointsToRedeem !== 0 && body.pointsToRedeem !== "0") {
-    return NextResponse.json(
-      { error: "積分抵扣尚未開放。Boss 尚未訂立積分與港幣的兌換比率。" },
-      { status: 400 },
-    );
+  const gate = customerRedemptionGate(body.pointsToRedeem);
+  if (!gate.ok) {
+    return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
 
   const email = body.email?.trim().toLowerCase();
@@ -152,7 +152,7 @@ export async function POST(request: NextRequest) {
       depositRate: preorderDepositRate(process.env.PREORDER_DEPOSIT_RATE),
     });
     if (!quoted.ok) return NextResponse.json({ error: quoted.error }, { status: 400 });
-    const quote = quoted.quote;
+    let quote = quoted.quote;
 
     if ((payment.method === "TRANSFER" || quote.kind === "PREORDER") && !session?.user?.id) {
       return NextResponse.json(
@@ -165,6 +165,74 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
+    const chargeBeforeHkd = quote.chargeNowHkd;
+    let redeem: { points: number; chargeBeforeHkd: number } | null = null;
+    if (gate.points > 0) {
+      if (!session?.user?.id) {
+        return NextResponse.json({ error: "請先登入才可以抵扣積分" }, { status: 401 });
+      }
+      if (!isDatabaseConfigured()) {
+        return NextResponse.json({ error: "積分抵扣需要資料庫" }, { status: 503 });
+      }
+      const preview = await previewRedemption(getPrisma(), {
+        userId: session.user.id,
+        points: gate.points,
+        chargeHkd: chargeBeforeHkd,
+        now,
+      });
+      if (!preview.ok) return NextResponse.json({ error: preview.error }, { status: 400 });
+      quote = applyRedemptionToQuote(quote, { points: preview.points, hkd: preview.hkd });
+      redeem = { points: gate.points, chargeBeforeHkd };
+    }
+
+    if (payment.method === "STRIPE" && redeem) {
+      const created = await createStorefrontOrder(getPrisma(), {
+        userId: session?.user?.id ?? null,
+        email,
+        shippingMethod: shipping.method,
+        quote,
+        stripeSessionId: null,
+        now,
+        redeem,
+      });
+      const stripe = getStripe();
+      const checkoutSession = await stripe.checkout.sessions.create(
+        storefrontCheckoutSessionParams({
+          email,
+          lineItems: stripeLineItems(quote),
+          appUrl,
+          metadata: {
+            pickup: shipping.method === "PICKUP" ? "1" : "0",
+            shippingMethod: shipping.method,
+            paymentMethod: "STRIPE",
+            kind: quote.kind,
+            orderId: created.orderId,
+            variantIds: body.items.map((item) => item.variantId).join(","),
+            quantities: body.items.map((item) => item.quantity).join(","),
+          },
+        }),
+      );
+      await getPrisma().order.update({
+        where: { id: created.orderId },
+        data: { stripeSessionId: checkoutSession.id },
+      });
+      await getPrisma().orderPayment.update({
+        where: { id: created.paymentId },
+        data: { stripeSessionId: checkoutSession.id },
+      });
+      if (!checkoutSession.url) throw new Error("無法建立 Stripe 結帳連結");
+      return NextResponse.json({
+        url: checkoutSession.url,
+        paymentMethod: "STRIPE",
+        kind: quote.kind,
+        orderId: created.orderId,
+        chargeNowHkd: quote.chargeNowHkd,
+        balanceHkd: quote.balanceHkd,
+        pointsRedeemed: quote.pointsRedeemed ?? 0,
+        pointsRedeemedHkd: quote.pointsRedeemedHkd ?? 0,
+      });
+    }
+
     if (payment.method === "STRIPE") {
       const stripe = getStripe();
       const checkoutSession = await stripe.checkout.sessions.create(
@@ -212,6 +280,7 @@ export async function POST(request: NextRequest) {
       quote,
       stripeSessionId: null,
       now,
+      redeem,
     });
     return NextResponse.json({
       paymentMethod: "TRANSFER",
