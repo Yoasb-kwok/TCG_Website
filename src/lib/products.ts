@@ -1,5 +1,6 @@
 import { catalogFrameProduct } from "@/lib/catalog-frame";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
+import { productSlugCandidates } from "@/lib/product-slug";
 import { isSupportedCatalogGame, productMatchesGame } from "@/lib/games";
 import { taxonomyFromCard } from "@/lib/card-taxonomy";
 import { resolveCatalogProductSearch } from "@/lib/catalog-product-search";
@@ -134,6 +135,7 @@ function emptyProducts(filters: ProductFilters): ProductsResponse {
     page: filters.page ?? 1,
     pageSize: filters.pageSize ?? 24,
     totalPages: 1,
+    selectionSetCodes: [],
     filters: {
       cardSets: [],
       rarities: [],
@@ -146,11 +148,19 @@ function emptyProducts(filters: ProductFilters): ProductsResponse {
   };
 }
 
-function filterDemoProducts(filters: ProductFilters): ProductsResponse {
-  const page = filters.page ?? 1;
-  const pageSize = filters.pageSize ?? 24;
-  const sort = filters.sort ?? "newest";
+function setCodesOnProducts(products: { setCode?: string | null }[]): string[] {
+  const seen = new Set<string>();
+  const codes: string[] = [];
+  for (const product of products) {
+    const code = product.setCode?.trim();
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    codes.push(code);
+  }
+  return codes;
+}
 
+function narrowDemoProducts(filters: ProductFilters, ignoreSetCodes = false): ProductWithVariants[] {
   let products = DEMO_PRODUCTS.map(enrichProduct);
 
   if (filters.search) {
@@ -174,7 +184,7 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     products = products.filter((p) => p.rarity != null && rarities.includes(p.rarity));
   }
 
-  if (filters.setCodes?.length) {
+  if (!ignoreSetCodes && filters.setCodes?.length) {
     products = products.filter((p) => p.setCode && filters.setCodes!.includes(p.setCode));
   }
 
@@ -217,7 +227,15 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     });
   }
 
-  products = sortProducts(products, sort);
+  return products;
+}
+
+function filterDemoProducts(filters: ProductFilters): ProductsResponse {
+  const page = filters.page ?? 1;
+  const pageSize = filters.pageSize ?? 24;
+  const sort = filters.sort ?? "newest";
+  const selection = narrowDemoProducts(filters, true);
+  const products = sortProducts(narrowDemoProducts(filters), sort);
 
   const total = products.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -230,6 +248,7 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     page,
     pageSize,
     totalPages,
+    selectionSetCodes: setCodesOnProducts(selection),
     filters: buildFilterMeta(DEMO_PRODUCTS.map(enrichProduct)),
   };
 }
@@ -360,7 +379,9 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
 
     const prisma = getPrisma();
     const productWhere = where as Prisma.ProductWhereInput;
-    const [products, total, allProducts] = await Promise.all([
+    const seriesWhere = { ...where };
+    delete seriesWhere.setCode;
+    const [products, total, allProducts, seriesRows] = await Promise.all([
       sort === "priceAsc" || sort === "priceDesc"
         ? findProductsOrderedByMinPrice(prisma, productWhere, sort, skip, pageSize)
         : prisma.product.findMany({
@@ -382,6 +403,11 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
           type: true,
           language: true,
         },
+      }),
+      prisma.product.findMany({
+        where: seriesWhere as Prisma.ProductWhereInput,
+        select: { setCode: true },
+        distinct: ["setCode"],
       }),
     ]);
 
@@ -408,6 +434,7 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
       page,
       pageSize,
       totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      selectionSetCodes: setCodesOnProducts(seriesRows),
       filters: buildFilterMeta(allMapped),
       ...(catalog ? { catalog } : {}),
     };
@@ -421,28 +448,40 @@ const STOREFRONT_SLUG_ALIASES: Record<string, string> = {
   "umbreon-vmax-evolving": "demo-umbreon-vmax-evolving",
 };
 
+function listedProductForSlug(candidates: string[]): ProductWithVariants | undefined {
+  for (const candidate of candidates) {
+    const framed = catalogFrameProduct(candidate);
+    if (framed) return framed;
+    const demo = DEMO_PRODUCTS.find((product) => product.slug === candidate);
+    if (demo) return demo;
+  }
+  return undefined;
+}
+
 export async function getProductBySlug(slug: string): Promise<ProductWithVariants | null> {
-  const demo = DEMO_PRODUCTS.find((product) => product.slug === slug);
-  const framed = catalogFrameProduct(slug);
+  const candidates = productSlugCandidates(slug);
+  const listed = listedProductForSlug(candidates);
 
   if (!isDatabaseConfigured()) {
-    return framed ? enrichProduct(framed) : demo ? enrichProduct(demo) : null;
+    return listed ? enrichProduct(listed) : null;
   }
 
   try {
     const prisma = getPrisma();
     const include = productDetailInclude();
-    const product =
-      (await prisma.product.findUnique({ where: { slug }, include })) ??
-      (STOREFRONT_SLUG_ALIASES[slug]
-        ? await prisma.product.findUnique({
-            where: { slug: STOREFRONT_SLUG_ALIASES[slug] },
-            include,
-          })
-        : null);
-    if (!product) return null;
-    return enrichProduct(product as ProductWithVariants);
+    for (const candidate of candidates) {
+      const product =
+        (await prisma.product.findUnique({ where: { slug: candidate }, include })) ??
+        (STOREFRONT_SLUG_ALIASES[candidate]
+          ? await prisma.product.findUnique({
+              where: { slug: STOREFRONT_SLUG_ALIASES[candidate] },
+              include,
+            })
+          : null);
+      if (product) return enrichProduct(product as ProductWithVariants);
+    }
+    return null;
   } catch {
-    return framed ? enrichProduct(framed) : demo ? enrichProduct(demo) : null;
+    return listed ? enrichProduct(listed) : null;
   }
 }

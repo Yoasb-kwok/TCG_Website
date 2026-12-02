@@ -19,7 +19,7 @@ export interface ManualSingleInput {
   setCode: string;
   cardNumber?: string;
   rarityTier: string;
-  cardCategory?: string;
+  cardCategory?: string | null;
   pokemonType?: string;
   price: number;
   stock: number;
@@ -176,7 +176,7 @@ export async function createManualSingle(input: ManualSingleInput) {
       rarity: input.rarityTier,
       setCode: taxonomy.setCode,
       rarityTier: taxonomy.rarityTier,
-      cardCategory: input.cardCategory,
+      cardCategory: input.cardCategory?.trim() || null,
       setSortIndex: getSortIndexFromMap(
         sortMaps.setCode,
         taxonomy.setCode,
@@ -341,7 +341,9 @@ export async function updateManualSingle(
         rarity: input.rarityTier,
         setCode: taxonomy.setCode,
         rarityTier: taxonomy.rarityTier,
-        cardCategory: input.cardCategory,
+        ...(input.cardCategory !== undefined
+          ? { cardCategory: input.cardCategory?.trim() || null }
+          : {}),
         setSortIndex: getSortIndexFromMap(
           sortMaps.setCode,
           taxonomy.setCode,

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { BuybackOfferFields } from "@/components/admin/buyback-offer-fields";
+import { CardCategoryField } from "@/components/admin/card-category-field";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -187,7 +188,7 @@ export function ProductEditDialog({
           setCode,
           cardNumber: cardNumber.trim() || undefined,
           rarityTier,
-          ...(cardCategory ? { cardCategory } : {}),
+          cardCategory: cardCategory.trim() || null,
           pokemonType: pokemonType || undefined,
           isFoil,
         };
@@ -329,18 +330,12 @@ export function ProductEditDialog({
                     ))}
                   </select>
                 </div>
-                <div>
-                  <Label>類型</Label>
-                  <select
-                    value=""
-                    aria-label="類型"
-                    disabled
-                    className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
-                  >
-                    <option value="">請選擇</option>
-                  </select>
-                  <p className="mt-1 text-xs text-muted-foreground">類型清單尚未由店主提供，這裡先留空。</p>
-                </div>
+                <CardCategoryField
+                  value={cardCategory}
+                  onChange={setCardCategory}
+                  taxonomyOptions={optionsFor("CARD_CATEGORY")}
+                  currentValue={product.cardCategory}
+                />
               </div>
               {showAttribute && (
                 <div>

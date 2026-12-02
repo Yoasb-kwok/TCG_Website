@@ -14,6 +14,7 @@ import { readUploadResponse } from "@/lib/image-upload";
 import { catalogBuybackPayload } from "@/lib/buyback-catalog";
 import { cn } from "@/lib/utils";
 import { BuybackOfferFields } from "@/components/admin/buyback-offer-fields";
+import { CardCategoryField } from "@/components/admin/card-category-field";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { useTaxonomy } from "@/providers/taxonomy-provider";
 
@@ -63,17 +64,7 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
     if (taxonomyLoading) return;
     if (!setCode && setOptions[0]) setSetCode(setOptions[0].value);
     if (!rarityTier && rarityOptions[0]) setRarityTier(rarityOptions[0].value);
-    if (!cardCategory && categoryOptions[0])
-      setCardCategory(categoryOptions[0].value);
-  }, [
-    taxonomyLoading,
-    setOptions,
-    rarityOptions,
-    categoryOptions,
-    setCode,
-    rarityTier,
-    cardCategory,
-  ]);
+  }, [taxonomyLoading, setOptions, rarityOptions, setCode, rarityTier]);
 
   useEffect(() => {
     setCardNumber("");
@@ -126,7 +117,7 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
           setCode,
           cardNumber: cardNumber.trim() || undefined,
           rarityTier,
-          cardCategory,
+          cardCategory: cardCategory.trim() || null,
           pokemonType: pokemonType || undefined,
           price: 0,
           stock: 0,
@@ -229,20 +220,11 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
           </select>
         </div>
 
-        <div>
-          <Label>類型 *</Label>
-          <select
-            value={cardCategory}
-            onChange={(e) => setCardCategory(e.target.value)}
-            className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
-          >
-            {categoryOptions.map((c) => (
-              <option key={c.id} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <CardCategoryField
+          value={cardCategory}
+          onChange={setCardCategory}
+          taxonomyOptions={categoryOptions}
+        />
 
         {showAttribute && (
           <div>

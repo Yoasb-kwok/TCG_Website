@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { homeContainer } from "@/components/home/home-layout";
+import { cardCategoryDisplayLabel, catalogTypeLine } from "@/lib/card-category";
 import { formatPrice } from "@/lib/format";
 import { cartDraftFromProduct, variantAvailabilityLabel } from "@/lib/phase2/storefront-copy";
 import { showsProductCondition } from "@/lib/product-condition";
@@ -56,8 +57,12 @@ export function ProductDetail({
   const inStock = Boolean(variant && variant.stock > 0);
   const purchasable = Boolean(variant && variant.price > 0 && (preorder || variant.stock > 0));
 
+  const categoryLabel = product.cardCategory?.trim()
+    ? cardCategoryDisplayLabel(product.cardCategory, labelFor("CARD_CATEGORY", product.cardCategory))
+    : null;
+  const typeLabel = getProductTypeDisplayLabel(product.type, labelFor);
   const meta = [
-    getProductTypeDisplayLabel(product.type, labelFor),
+    catalogTypeLine(typeLabel, null, categoryLabel),
     product.cardSet,
     product.cardNumber,
     LANGUAGE_LABELS[product.language] ?? product.language,
@@ -263,14 +268,9 @@ export function ProductDetail({
           <h1 className="mt-3 text-2xl font-bold text-foreground">{product.name}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{meta.join(" · ")}</p>
 
-          {(product.cardCategory || product.pokemonType) && (
+          {product.pokemonType && (
             <p className="mt-1 text-sm text-muted-foreground">
-              {[
-                product.cardCategory && labelFor("CARD_CATEGORY", product.cardCategory),
-                product.pokemonType && labelFor("POKEMON_ATTRIBUTE", product.pokemonType),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {labelFor("POKEMON_ATTRIBUTE", product.pokemonType)}
             </p>
           )}
 

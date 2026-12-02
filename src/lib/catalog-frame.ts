@@ -141,6 +141,7 @@ export const CATALOG_FRAME_PRODUCTS: ProductWithVariants[] = [
     cardSet: "Scarlet & Violet—151",
     cardNumber: "025/165",
     rarity: "R · OTHER",
+    cardCategory: "道具",
     pokemonType: "Lightning",
     language: "zh-HK",
     images: [{ id: "frame-img-pikachu", url: "/brand/home/pikachu-151.png", alt: "Pikachu" }],

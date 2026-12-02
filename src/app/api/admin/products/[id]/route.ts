@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeCardCategory } from "@/lib/card-category";
 import { catalogBuybackPatch } from "@/lib/buyback-catalog";
 import { requireAdmin } from "@/lib/auth-server";
 import {
@@ -64,7 +65,7 @@ export async function PATCH(
     setCode?: string | null;
     cardNumber?: string;
     rarityTier?: string;
-    cardCategory?: string;
+    cardCategory?: string | null;
     pokemonType?: string;
     description?: string;
     isFoil?: boolean;
@@ -117,7 +118,9 @@ export async function PATCH(
         setCode: body.setCode,
         cardNumber: body.cardNumber,
         rarityTier: body.rarityTier,
-        ...(body.cardCategory?.trim() ? { cardCategory: body.cardCategory.trim() } : {}),
+        ...("cardCategory" in body
+          ? { cardCategory: normalizeCardCategory(body.cardCategory) }
+          : {}),
         pokemonType: body.pokemonType,
         price: body.price,
         stock: body.stock,

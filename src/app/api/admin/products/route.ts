@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeCardCategory } from "@/lib/card-category";
 import { catalogBuybackPayload } from "@/lib/buyback-catalog";
 import { requireAdmin } from "@/lib/auth-server";
 import {
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
         setCode: body.setCode,
         cardNumber: body.cardNumber,
         rarityTier: body.rarityTier,
-        cardCategory: body.cardCategory ?? "POKEMON",
+        cardCategory: normalizeCardCategory(body.cardCategory),
         pokemonType: body.pokemonType,
         price: Number.isFinite(Number(body.price)) ? Number(body.price) : 0,
         stock: Number.isFinite(Number(body.stock)) ? Number(body.stock) : 0,
