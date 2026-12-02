@@ -279,6 +279,13 @@ model ProductVariant {
   buybackPrice     Float?
   /** 希望回收數量。空值代表未設定。只供顯示，不會阻止收卡。 */
   targetBuybackQty Int?
+  /**
+   * 是否需回收。
+   * 與 buybackPrice（回收價）、targetBuybackQty（希望回收數量）獨立：
+   * 勾選或取消都不會改寫那兩欄，那兩欄有沒有值也不會改這個旗標。
+   * 預設否。
+   */
+  needsBuyback Boolean @default(false)
   sku       String  @unique
   /** 收銀條碼。空值代表未設定；有值時全店唯一（多個 NULL 可並存）。 */
   barcode   String? @unique

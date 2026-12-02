@@ -76,6 +76,7 @@ export function ProductEditDialog({
   const [stock, setStock] = useState("");
   const [buybackPrice, setBuybackPrice] = useState("");
   const [targetBuybackQty, setTargetBuybackQty] = useState("");
+  const [needsBuyback, setNeedsBuyback] = useState(false);
   const [description, setDescription] = useState("");
   const [barcode, setBarcode] = useState("");
   const [isFoil, setIsFoil] = useState(false);
@@ -106,6 +107,7 @@ export function ProductEditDialog({
     setStock(v ? String(v.stock) : "");
     setBuybackPrice(typeof v?.buybackPrice === "number" ? String(v.buybackPrice) : "");
     setTargetBuybackQty(typeof v?.targetBuybackQty === "number" ? String(v.targetBuybackQty) : "");
+    setNeedsBuyback(v?.needsBuyback === true);
     setDescription(product.description ?? "");
     setBarcode(v?.barcode ?? "");
     setIsFoil(v?.isFoil ?? false);
@@ -132,7 +134,7 @@ export function ProductEditDialog({
       return;
     }
 
-    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty);
+    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty, needsBuyback);
     if (!offer.ok) {
       setError(offer.error);
       return;
@@ -154,6 +156,7 @@ export function ProductEditDialog({
         stock: Number(stock),
         buybackPrice: offer.buybackPrice,
         targetBuybackQty: offer.targetBuybackQty,
+        needsBuyback: offer.needsBuyback,
         description: description.trim() || undefined,
         barcode: barcode.trim() || null,
         ...(imageUrl ? { imageUrl } : {}),
@@ -414,8 +417,10 @@ export function ProductEditDialog({
           <BuybackOfferFields
             buybackPrice={buybackPrice}
             targetBuybackQty={targetBuybackQty}
+            needsBuyback={needsBuyback}
             onBuybackPriceChange={setBuybackPrice}
             onTargetBuybackQtyChange={setTargetBuybackQty}
+            onNeedsBuybackChange={setNeedsBuyback}
           />
 
           <div>

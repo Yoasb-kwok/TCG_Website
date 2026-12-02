@@ -75,7 +75,11 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const offer = catalogBuybackPayload(body?.buybackPrice, body?.targetBuybackQty);
+  const offer = catalogBuybackPayload(
+    body?.buybackPrice,
+    body?.targetBuybackQty,
+    body?.needsBuyback,
+  );
   if (!offer.ok) {
     return NextResponse.json({ error: offer.error }, { status: 400 });
   }
@@ -100,6 +104,7 @@ export async function POST(request: NextRequest) {
         barcode: body.barcode,
         buybackPrice: offer.buybackPrice,
         targetBuybackQty: offer.targetBuybackQty,
+        needsBuyback: offer.needsBuyback,
       });
       return NextResponse.json({ product });
     }
@@ -119,6 +124,7 @@ export async function POST(request: NextRequest) {
         barcode: body.barcode,
         buybackPrice: offer.buybackPrice,
         targetBuybackQty: offer.targetBuybackQty,
+        needsBuyback: offer.needsBuyback,
       });
       return NextResponse.json({ product });
     }
@@ -133,6 +139,9 @@ export async function POST(request: NextRequest) {
         barcode: body.barcode,
         buybackPrice: offer.buybackPrice,
         targetBuybackQty: offer.targetBuybackQty,
+        needsBuyback: offer.needsBuyback,
+        type: body.type,
+        setCode: body.setCode,
       });
       return NextResponse.json({ product });
     }

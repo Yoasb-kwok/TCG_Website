@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { parseCsvTable } from "@/lib/catalog-csv";
 import { taxonomyFromCard } from "@/lib/card-taxonomy";
+import { nonSingleSetTaxonomy } from "@/lib/catalog-fields";
 import { PRODUCT_CSV_COLUMNS, recordsToCsv } from "@/lib/csv-export";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import { slugifyProduct } from "@/lib/product-slug";
@@ -167,6 +168,7 @@ export async function importProductsFromCsv(csvText: string): Promise<CsvImportR
         suffix = `${i}-${Date.now().toString(36)}`;
         condition = row.condition?.trim() || "New";
         skuSuffix = "acc";
+        taxonomyData = nonSingleSetTaxonomy(type, row.setCode, name);
       } else {
         const setCode = row.setCode?.trim() || null;
         suffix = type;

@@ -1,4 +1,9 @@
 import type { CatalogBuybackWrite } from "@/lib/buyback-catalog";
+import {
+  normalizeCatalogSetCode,
+  normalizeNonSingleProductType,
+  setCodeColumns,
+} from "@/lib/catalog-fields";
 import { normalizeBarcode } from "@/lib/pos-scan";
 import { getPrisma } from "@/lib/prisma";
 import { taxonomyFromCard } from "@/lib/card-taxonomy";
@@ -24,12 +29,14 @@ export interface ManualSingleInput {
   barcode?: string | null;
   buybackPrice?: number | null;
   targetBuybackQty?: number | null;
+  needsBuyback?: boolean;
 }
 
 export interface ManualSealedInput {
   name: string;
   type: string;
-  setCode?: string;
+  /** 省略、空白或 null 都會清成沒有系列編號。這是卡盒更新的既有行為。 */
+  setCode?: string | null;
   price: number;
   stock: number;
   description?: string;
@@ -37,6 +44,7 @@ export interface ManualSealedInput {
   barcode?: string | null;
   buybackPrice?: number | null;
   targetBuybackQty?: number | null;
+  needsBuyback?: boolean;
 }
 
 export interface ManualAccessoryInput {
@@ -48,7 +56,23 @@ export interface ManualAccessoryInput {
   barcode?: string | null;
   buybackPrice?: number | null;
   targetBuybackQty?: number | null;
+  needsBuyback?: boolean;
+  /**
+   * 商品類型。建立時省略則為 ACCESSORY。
+   * 更新時只有物件帶有這個鍵才會改寫。
+   */
+  type?: unknown;
+  /**
+   * 系列編號。建立時省略則為 null。
+   * 更新時只有物件帶有這個鍵才會改寫；null 或空白代表清除。
+   */
+  setCode?: unknown;
 }
+
+type CatalogWriteDeps = {
+  db?: ReturnType<typeof getPrisma>;
+  sortMaps?: { setCode: Record<string, number> };
+};
 
 function buildSku(slug: string, suffix: string) {
   return `${slug}-${suffix}`.slice(0, 64);
@@ -58,6 +82,7 @@ function catalogBuybackData(input: CatalogBuybackWrite) {
   return {
     ...(input.buybackPrice !== undefined ? { buybackPrice: input.buybackPrice } : {}),
     ...(input.targetBuybackQty !== undefined ? { targetBuybackQty: input.targetBuybackQty } : {}),
+    ...(input.needsBuyback !== undefined ? { needsBuyback: input.needsBuyback } : {}),
   };
 }
 
@@ -84,16 +109,24 @@ export async function setVariantBarcode(variantId: string, value: unknown) {
   });
 }
 
-async function barcodeUpdateData(value: unknown, variantId: string) {
+async function barcodeUpdateData(
+  value: unknown,
+  variantId: string,
+  db?: ReturnType<typeof getPrisma>,
+) {
   if (value === undefined) return {};
   const barcode = normalizeBarcode(value);
-  await ensureBarcodeAvailable(barcode, variantId);
+  await ensureBarcodeAvailable(barcode, variantId, db);
   return { barcode };
 }
 
-async function ensureBarcodeAvailable(barcode: string | null, exceptVariantId?: string) {
+async function ensureBarcodeAvailable(
+  barcode: string | null,
+  exceptVariantId?: string,
+  db?: ReturnType<typeof getPrisma>,
+) {
   if (!barcode) return;
-  const taken = await getPrisma().productVariant.findFirst({
+  const taken = await (db ?? getPrisma()).productVariant.findFirst({
     where: {
       barcode: { equals: barcode, mode: "insensitive" },
       ...(exceptVariantId ? { id: { not: exceptVariantId } } : {}),
@@ -226,19 +259,26 @@ export async function createManualSealed(input: ManualSealedInput) {
   });
 }
 
-export async function createManualAccessory(input: ManualAccessoryInput) {
-  const prisma = getPrisma();
+export async function createManualAccessory(input: ManualAccessoryInput, deps?: CatalogWriteDeps) {
+  const type = normalizeNonSingleProductType(input.type, "create");
+  if (!type.ok) throw new Error(type.error);
+  const setCode = normalizeCatalogSetCode(input.setCode);
+  if (!setCode.ok) throw new Error(setCode.error);
+  const prisma = deps?.db ?? getPrisma();
   const barcode = normalizeBarcode(input.barcode);
-  await ensureBarcodeAvailable(barcode);
+  await ensureBarcodeAvailable(barcode, undefined, prisma);
   const slug = slugifyProduct(input.name, Date.now().toString(36));
   const sku = buildSku(slug, "acc");
+  const sortMaps = deps?.sortMaps ?? (await getTaxonomySortMaps());
+  const series = setCodeColumns(setCode.value, sortMaps.setCode);
 
   return prisma.product.create({
     data: {
       name: input.name,
       slug,
       description: input.description,
-      type: "ACCESSORY",
+      type: type.value,
+      ...series,
       language: "zh-HK",
       images: input.imageUrl
         ? {
@@ -398,9 +438,28 @@ export async function updateManualAccessory(
   productId: string,
   variantId: string,
   input: ManualAccessoryInput,
+  deps?: CatalogWriteDeps,
 ) {
-  const prisma = getPrisma();
-  const barcodeUpdate = await barcodeUpdateData(input.barcode, variantId);
+  const productPatch: {
+    type?: string;
+    setCode?: string | null;
+    cardSet?: string | null;
+    setSortIndex?: number;
+  } = {};
+  if ("type" in input) {
+    const type = normalizeNonSingleProductType(input.type, "patch");
+    if (!type.ok) throw new Error(type.error);
+    productPatch.type = type.value;
+  }
+  if ("setCode" in input) {
+    const setCode = normalizeCatalogSetCode(input.setCode);
+    if (!setCode.ok) throw new Error(setCode.error);
+    const sortMaps = deps?.sortMaps ?? (await getTaxonomySortMaps());
+    Object.assign(productPatch, setCodeColumns(setCode.value, sortMaps.setCode));
+  }
+
+  const prisma = deps?.db ?? getPrisma();
+  const barcodeUpdate = await barcodeUpdateData(input.barcode, variantId, prisma);
 
   await prisma.$transaction([
     prisma.product.update({
@@ -408,6 +467,7 @@ export async function updateManualAccessory(
       data: {
         name: input.name,
         description: input.description,
+        ...productPatch,
         images: input.imageUrl
           ? {
               deleteMany: {},

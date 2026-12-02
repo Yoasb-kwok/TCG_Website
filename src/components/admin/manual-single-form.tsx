@@ -50,6 +50,7 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
   const [barcode, setBarcode] = useState("");
   const [buybackPrice, setBuybackPrice] = useState("");
   const [targetBuybackQty, setTargetBuybackQty] = useState("");
+  const [needsBuyback, setNeedsBuyback] = useState(false);
   const [isFoil, setIsFoil] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -92,6 +93,7 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
     setBarcode("");
     setBuybackPrice("");
     setTargetBuybackQty("");
+    setNeedsBuyback(false);
     setIsFoil(false);
     setImageFile(null);
     setImagePreview(null);
@@ -104,7 +106,7 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
       return;
     }
 
-    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty);
+    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty, needsBuyback);
     if (!offer.ok) {
       setError(offer.error);
       return;
@@ -131,6 +133,7 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
           stock: 0,
           buybackPrice: offer.buybackPrice,
           targetBuybackQty: offer.targetBuybackQty,
+          needsBuyback: offer.needsBuyback,
           description: description.trim() || undefined,
           imageUrl,
           isFoil,
@@ -278,8 +281,10 @@ export function ManualSingleForm({ onCreated, embedded = false }: ManualSingleFo
           <BuybackOfferFields
             buybackPrice={buybackPrice}
             targetBuybackQty={targetBuybackQty}
+            needsBuyback={needsBuyback}
             onBuybackPriceChange={setBuybackPrice}
             onTargetBuybackQtyChange={setTargetBuybackQty}
+            onNeedsBuybackChange={setNeedsBuyback}
           />
         </div>
 

@@ -49,6 +49,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
   const [barcode, setBarcode] = useState("");
   const [buybackPrice, setBuybackPrice] = useState("");
   const [targetBuybackQty, setTargetBuybackQty] = useState("");
+  const [needsBuyback, setNeedsBuyback] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -60,6 +61,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
   const [accBarcode, setAccBarcode] = useState("");
   const [accBuybackPrice, setAccBuybackPrice] = useState("");
   const [accTargetBuybackQty, setAccTargetBuybackQty] = useState("");
+  const [accNeedsBuyback, setAccNeedsBuyback] = useState(false);
   const [accImageFile, setAccImageFile] = useState<File | null>(null);
   const accFileRef = useRef<HTMLInputElement>(null);
 
@@ -81,7 +83,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
       setError("請填寫商品名稱、商品類型並上傳圖片");
       return;
     }
-    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty);
+    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty, needsBuyback);
     if (!offer.ok) {
       setError(offer.error);
       return;
@@ -103,6 +105,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
           stock: 0,
           buybackPrice: offer.buybackPrice,
           targetBuybackQty: offer.targetBuybackQty,
+          needsBuyback: offer.needsBuyback,
           description: description.trim() || undefined,
           imageUrl,
           barcode: barcode.trim() || null,
@@ -116,6 +119,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
       setBarcode("");
       setBuybackPrice("");
       setTargetBuybackQty("");
+      setNeedsBuyback(false);
       setImageFile(null);
       setImagePreview(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -132,7 +136,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
       setError("請填寫商品名稱");
       return;
     }
-    const offer = catalogBuybackPayload(accBuybackPrice, accTargetBuybackQty);
+    const offer = catalogBuybackPayload(accBuybackPrice, accTargetBuybackQty, accNeedsBuyback);
     if (!offer.ok) {
       setError(offer.error);
       return;
@@ -155,6 +159,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
           barcode: accBarcode.trim() || null,
           buybackPrice: offer.buybackPrice,
           targetBuybackQty: offer.targetBuybackQty,
+          needsBuyback: offer.needsBuyback,
           price: 0,
           stock: 0,
           imageUrl,
@@ -168,6 +173,7 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
       setAccBarcode("");
       setAccBuybackPrice("");
       setAccTargetBuybackQty("");
+      setAccNeedsBuyback(false);
       setAccImageFile(null);
       if (accFileRef.current) accFileRef.current.value = "";
       onCreated();
@@ -275,8 +281,10 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
               <BuybackOfferFields
                 buybackPrice={buybackPrice}
                 targetBuybackQty={targetBuybackQty}
+                needsBuyback={needsBuyback}
                 onBuybackPriceChange={setBuybackPrice}
                 onTargetBuybackQtyChange={setTargetBuybackQty}
+                onNeedsBuybackChange={setNeedsBuyback}
               />
             </div>
             <div className="sm:col-span-2">
@@ -358,8 +366,10 @@ export function SealedAccessoryForm({ onCreated, embedded = false }: SealedAcces
           <BuybackOfferFields
             buybackPrice={accBuybackPrice}
             targetBuybackQty={accTargetBuybackQty}
+            needsBuyback={accNeedsBuyback}
             onBuybackPriceChange={setAccBuybackPrice}
             onTargetBuybackQtyChange={setAccTargetBuybackQty}
+            onNeedsBuybackChange={setAccNeedsBuyback}
           />
           <div>
             <Label>描述（選填）</Label>

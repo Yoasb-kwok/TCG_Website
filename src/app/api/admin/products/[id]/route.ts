@@ -8,6 +8,7 @@ import {
   updateManualSealed,
   updateManualSingle,
 } from "@/lib/admin-products";
+import { accessoryTypeSetFromBody } from "@/lib/catalog-fields";
 import {
   isAccessoryProductType,
   isCardPackProductType,
@@ -59,7 +60,7 @@ export async function PATCH(
     price?: number;
     stock?: number;
     name?: string;
-    setCode?: string;
+    setCode?: string | null;
     cardNumber?: string;
     rarityTier?: string;
     cardCategory?: string;
@@ -71,6 +72,7 @@ export async function PATCH(
     barcode?: string | null;
     buybackPrice?: number | null;
     targetBuybackQty?: number | null;
+    needsBuyback?: boolean | null;
   };
 
   const offer = catalogBuybackPatch(body);
@@ -158,6 +160,7 @@ export async function PATCH(
         imageUrl: body.imageUrl,
         barcode: body.barcode,
         ...offer.data,
+        ...accessoryTypeSetFromBody(body),
       });
       return NextResponse.json({ product });
     }

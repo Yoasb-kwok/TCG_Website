@@ -8,6 +8,8 @@ export const CATALOG_TARGET_BUYBACK_QTY_MAX = 999_999;
 export type CatalogBuybackWrite = {
   buybackPrice?: number | null;
   targetBuybackQty?: number | null;
+  /** 是否需回收。與價錢、數量獨立。 */
+  needsBuyback?: boolean;
 };
 
 export function parseCatalogBuybackPrice(
@@ -37,16 +39,35 @@ export function parseTargetBuybackQty(
   return { ok: true, value: amount };
 }
 
-/** Create path. A missing value is stored as unset. */
-export function catalogBuybackPayload(buybackPrice: unknown, targetBuybackQty: unknown) {
+/**
+ * 是否需回收。省略、空白或 null 在建立時存成否。
+ * 只接受布林值，避免把字串 "false" 存成需要回收。
+ */
+export function parseNeedsBuyback(
+  value: unknown,
+): { ok: true; value: boolean } | { ok: false; error: string } {
+  if (value == null || value === "") return { ok: true, value: false };
+  if (typeof value === "boolean") return { ok: true, value };
+  return { ok: false, error: "是否需回收必須是布林值" };
+}
+
+/** Create path. A missing price or quantity is stored as unset. A missing flag is false. */
+export function catalogBuybackPayload(
+  buybackPrice: unknown,
+  targetBuybackQty: unknown,
+  needsBuyback?: unknown,
+) {
   const price = parseCatalogBuybackPrice(buybackPrice);
   if (!price.ok) return price;
   const quantity = parseTargetBuybackQty(targetBuybackQty);
   if (!quantity.ok) return quantity;
+  const flag = parseNeedsBuyback(needsBuyback);
+  if (!flag.ok) return flag;
   return {
     ok: true as const,
     buybackPrice: price.value,
     targetBuybackQty: quantity.value,
+    needsBuyback: flag.value,
   };
 }
 
@@ -68,6 +89,11 @@ export function catalogBuybackPatch(
     if (!quantity.ok) return quantity;
     data.targetBuybackQty = quantity.value;
   }
+  if ("needsBuyback" in body) {
+    const flag = parseNeedsBuyback(body.needsBuyback);
+    if (!flag.ok) return flag;
+    data.needsBuyback = flag.value;
+  }
   return { ok: true, data };
 }
 
@@ -79,6 +105,10 @@ export function catalogBuybackPriceLabel(price: number | null | undefined) {
 export function catalogTargetBuybackQtyLabel(quantity: number | null | undefined) {
   if (typeof quantity !== "number" || !Number.isInteger(quantity)) return "希望回收數量 未設定";
   return `希望回收數量 ${quantity}`;
+}
+
+export function catalogNeedsBuybackLabel(needsBuyback: boolean | null | undefined) {
+  return needsBuyback ? "是否需回收 是" : "是否需回收 否";
 }
 
 function isBlank(value: unknown) {
