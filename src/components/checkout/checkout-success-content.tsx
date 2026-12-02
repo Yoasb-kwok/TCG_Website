@@ -85,7 +85,7 @@ export function CheckoutSuccessContent() {
       <h1 className="mt-6 text-2xl font-bold text-foreground">付款成功！</h1>
       <p className="mt-2 text-muted-foreground">
         多謝你的訂購{data.email ? `，確認電郵已發送至 ${data.email}` : ""}。
-        我們會盡快處理訂單。積分會在訂單完成（取貨或確認收貨）後才入帳，付款當時不會入帳。結帳不能用積分抵扣。
+        我們會盡快處理訂單。會員積分現時暫停，付款或完成訂單都不會入帳，亦不能抵扣。
       </p>
 
       {typeof data.amountTotal === "number" && (

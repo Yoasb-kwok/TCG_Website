@@ -48,11 +48,14 @@ test("keeps the confirmed windows, address, and section 5.4 wording", () => {
   assert.match(text, /落單後 24 小時內/);
   assert.match(text, /開賽前 12 小時/);
   assert.match(text, /未來 15 天/);
-  assert.match(text, /每滿 HKD \$10 獲得 1 分/);
+  assert.match(text, /會員積分現時暫停/);
+  assert.match(text, /每滿 HKD \$100 獲得 1 分/);
+  assert.equal(/每滿 HKD \$10 獲得 1 分/.test(text), false);
   assert.equal(/每消費滿 HKD \$1/.test(text), false);
-  assert.match(text, /不設會員等級/);
-  assert.match(text, /結帳暫不開放以積分抵扣/);
-  assert.match(text, /尚未訂立多少積分等於港幣/);
+  assert.match(text, /1 分可抵 HKD \$1/);
+  assert.match(text, /金卡、黑卡、鑽石卡/);
+  assert.match(text, /不會套用任何會員卡/);
+  assert.equal(/不設會員等級/.test(text), false);
   assert.match(text, /訂金暫時為商品金額的 50%/);
   assert.match(text, /上傳憑證不會延長這 24 小時/);
   assert.match(text, /尾款轉帳不受這 24 小時限制/);

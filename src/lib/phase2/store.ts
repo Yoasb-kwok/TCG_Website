@@ -5,16 +5,20 @@ import type { CheckoutQuote } from "./checkout-quote";
 import { latestExpiryYearDue } from "./money";
 import {
   balanceOf,
+  ledgerClawbackForRefund,
+  lifetimeEligibleSpendHkd,
+  membershipPointsOpen,
   merchandiseRefundAmount,
   planAdjust,
-  planClawback,
   planEarnOnComplete,
   planExpiry,
+  planRedeem,
   pointsSnapshot,
   summarizeSpend,
   type LedgerEntry,
   type PointsOrder,
 } from "./points";
+import { tierSettingsView, UNSET_TIER_THRESHOLDS, type TierThresholds } from "./tier-settings";
 import {
   balanceWindow,
   canPayPreorderBalance,
@@ -143,6 +147,8 @@ export async function createStorefrontOrder(
     quote: CheckoutQuote;
     stripeSessionId: string | null;
     now: Date;
+    /** Points already priced into `quote`. Re-checked inside the transaction. */
+    redeem?: { points: number; chargeBeforeHkd: number } | null;
   },
 ): Promise<{ orderId: string; paymentId: string; createdAt: Date }> {
   return prisma.$transaction(async (tx) => {
@@ -198,7 +204,46 @@ export async function createStorefrontOrder(
       },
       select: { id: true, createdAt: true },
     });
+    if (input.redeem && input.redeem.points > 0) {
+      if (!input.userId) throw new Error("請先登入才可以抵扣積分");
+      if (!membershipPointsOpen()) throw new Error("會員積分暫停，暫時不能抵扣。");
+      const rows = await tx.pointsLedgerEntry.findMany({ where: { userId: input.userId } });
+      const plan = planRedeem({
+        userId: input.userId,
+        entries: rows.map(toLedger),
+        points: input.redeem.points,
+        chargeHkd: input.redeem.chargeBeforeHkd,
+        orderId: order.id,
+        entryId: randomUUID(),
+        now: input.now,
+        pointsOpen: true,
+      });
+      if (!plan.ok) throw new Error(plan.error);
+      const expected = input.quote.pointsRedeemedHkd ?? 0;
+      if (plan.hkd !== expected) throw new Error("積分餘額已變，請再結帳");
+      if (plan.entry) {
+        await tx.pointsLedgerEntry.create({ data: ledgerData(plan.entry) });
+        await syncBalance(tx as Db, input.userId);
+      }
+    }
     return { orderId: order.id, paymentId, createdAt: order.createdAt };
+  });
+}
+
+export async function previewRedemption(
+  prisma: Db,
+  input: { userId: string; points: number; chargeHkd: number; now: Date },
+) {
+  const rows = await prisma.pointsLedgerEntry.findMany({ where: { userId: input.userId } });
+  return planRedeem({
+    userId: input.userId,
+    entries: rows.map(toLedger),
+    points: input.points,
+    chargeHkd: input.chargeHkd,
+    orderId: "preview",
+    entryId: "preview",
+    now: input.now,
+    pointsOpen: membershipPointsOpen(),
   });
 }
 
@@ -488,6 +533,7 @@ export async function accruePointsForCompletedOrder(
   now: Date,
   previouslyPaid: boolean,
 ): Promise<{ points: number; reason: string }> {
+  if (!membershipPointsOpen()) return { points: 0, reason: "points_closed" };
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: orderPointsInclude,
@@ -603,7 +649,7 @@ export async function refundMerchandise(
   const paid = order.kind === "PREORDER" ? order.balancePaidAt != null : order.payments.some((payment) => payment.status === "PAID") || order.status === "PAID" || order.status === "SHIPPED" || order.status === "COMPLETED";
   const pointsOrder = asPointsOrder({ ...order, refunds: order.refunds }, paid);
   const refundId = randomUUID();
-  const claw = planClawback({
+  const claw = ledgerClawbackForRefund({
     order: pointsOrder,
     refundEligibleHkd: eligibleHkd,
     entries,
@@ -660,9 +706,26 @@ export async function getPointsSnapshotForUser(prisma: Db, userId: string, now: 
     orderBy: { createdAt: "desc" },
   });
   const entries = rows.map(toLedger).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-  const snapshot = pointsSnapshot(entries, userId, now);
+  const settings = await readTierSettings(prisma);
+  const completed = await prisma.order.findMany({
+    where: { userId, status: "COMPLETED" },
+    include: orderPointsInclude,
+  });
+  const spendOrders = completed.map((order) => {
+    const balancePaid = order.balancePaidAt != null || order.preorderPhase === "BALANCE_PAID" || order.preorderPhase === "COMPLETED";
+    const paymentPaid = order.payments.some((payment) => payment.status === "PAID");
+    const paid = order.kind === "PREORDER" ? balancePaid : paymentPaid;
+    return asPointsOrder(order, paid);
+  });
+  const tierSpendHkd = lifetimeEligibleSpendHkd(spendOrders);
+  const snapshot = pointsSnapshot(entries, userId, now, {
+    spendHkd: tierSpendHkd,
+    thresholds: settings.thresholds,
+    pointsOpen: membershipPointsOpen(),
+  });
   return {
     ...snapshot,
+    tierSpendHkd,
     recent: rows.slice(0, 10).map((row) => ({
       id: row.id,
       type: row.type,
@@ -672,6 +735,69 @@ export async function getPointsSnapshotForUser(prisma: Db, userId: string, now: 
       createdAt: row.createdAt.toISOString(),
     })),
   };
+}
+
+function isMissingTierTable(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) return false;
+  const code = (error as { code?: string }).code;
+  return code === "P2021" || code === "P2022";
+}
+
+export async function readTierSettings(
+  prisma: Db,
+): Promise<{ storageReady: boolean; persisted: boolean; thresholds: TierThresholds }> {
+  try {
+    const row = await prisma.membershipTierSettings.findUnique({ where: { id: "default" } });
+    if (!row) {
+      return { storageReady: true, persisted: false, thresholds: { ...UNSET_TIER_THRESHOLDS } };
+    }
+    return {
+      storageReady: true,
+      persisted: true,
+      thresholds: {
+        goldHkd: row.goldHkd,
+        blackHkd: row.blackHkd,
+        diamondHkd: row.diamondHkd,
+      },
+    };
+  } catch (error) {
+    if (isMissingTierTable(error)) {
+      return { storageReady: false, persisted: false, thresholds: { ...UNSET_TIER_THRESHOLDS } };
+    }
+    throw error;
+  }
+}
+
+export async function writeTierSettings(prisma: Db, thresholds: TierThresholds) {
+  try {
+    await prisma.membershipTierSettings.upsert({
+      where: { id: "default" },
+      create: {
+        id: "default",
+        goldHkd: thresholds.goldHkd,
+        blackHkd: thresholds.blackHkd,
+        diamondHkd: thresholds.diamondHkd,
+      },
+      update: {
+        goldHkd: thresholds.goldHkd,
+        blackHkd: thresholds.blackHkd,
+        diamondHkd: thresholds.diamondHkd,
+      },
+    });
+  } catch (error) {
+    if (isMissingTierTable(error)) {
+      return { ok: false as const, status: 503, error: "會員門檻資料表尚未建立。這份變更沒有對線上資料庫執行 migration。" };
+    }
+    throw error;
+  }
+  const saved = await readTierSettings(prisma);
+  return { ok: true as const, settings: tierSettingsView(saved.thresholds, saved) };
+}
+
+export function tierSettingsResponse(
+  settings: { storageReady: boolean; persisted: boolean; thresholds: TierThresholds },
+) {
+  return tierSettingsView(settings.thresholds, settings);
 }
 
 export async function setVariantCommerceFlags(

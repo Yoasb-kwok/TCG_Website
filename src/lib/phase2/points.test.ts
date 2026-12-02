@@ -4,16 +4,27 @@ import { comingYearEndDate, yearEndCutoff } from "./money";
 import {
   authorizeOwnPoints,
   balanceOf,
+  closedCustomerPoints,
+  customerPointsResponse,
+  customerRedemptionGate,
+  inferEarnBlockHkd,
+  ledgerClawbackForRefund,
+  lifetimeEligibleSpendHkd,
+  membershipPointsOpen,
   planAdjust,
   planClawback,
   planEarnOnComplete,
   planExpiry,
+  planRedeem,
   pointsForEligibleHkd,
   pointsSnapshot,
+  quoteRedemption,
   summarizeSpend,
   type LedgerEntry,
   type PointsOrder,
 } from "./points";
+import { accruePointsForCompletedOrder } from "./store";
+import { resolveMembershipTier, UNSET_TIER_THRESHOLDS } from "./tier-settings";
 
 const userId = "user-1";
 
@@ -46,13 +57,14 @@ function earn(points: number, createdAt: string, orderId = "order-1"): LedgerEnt
   };
 }
 
-test("points use floor of eligible HKD divided by 10", () => {
+test("points use floor of eligible HKD divided by 100", () => {
   assert.equal(pointsForEligibleHkd(0), 0);
-  assert.equal(pointsForEligibleHkd(9.99), 0);
-  assert.equal(pointsForEligibleHkd(10), 1);
-  assert.equal(pointsForEligibleHkd(19.99), 1);
-  assert.equal(pointsForEligibleHkd(25), 2);
-  assert.equal(pointsForEligibleHkd(100), 10);
+  assert.equal(pointsForEligibleHkd(99.99), 0);
+  assert.equal(pointsForEligibleHkd(100), 1);
+  assert.equal(pointsForEligibleHkd(199.99), 1);
+  assert.equal(pointsForEligibleHkd(250), 2);
+  assert.equal(pointsForEligibleHkd(1000), 10);
+  assert.equal(pointsForEligibleHkd(10), 0);
 });
 
 test("eligible spend excludes shipping, proxy fees, and designated sale items", () => {
@@ -69,7 +81,7 @@ test("eligible spend excludes shipping, proxy fees, and designated sale items", 
   assert.equal(spend.shippingFeeHkd, 30);
   assert.equal(spend.proxyFeeHkd, 15);
   assert.equal(spend.eligibleHkd, 100);
-  assert.equal(pointsForEligibleHkd(spend.eligibleHkd), 10);
+  assert.equal(pointsForEligibleHkd(spend.eligibleHkd), 1);
 });
 
 test("points accrue only when a paid order is complete", () => {
@@ -80,6 +92,7 @@ test("points accrue only when a paid order is complete", () => {
       entries: [],
       entryId: "e1",
       now,
+      pointsOpen: true,
     });
     assert.equal(plan.entry, null);
     assert.equal(plan.reason, "not_complete");
@@ -89,6 +102,7 @@ test("points accrue only when a paid order is complete", () => {
     entries: [],
     entryId: "e2",
     now,
+    pointsOpen: true,
   });
   assert.equal(unpaid.reason, "unpaid");
   const earned = planEarnOnComplete({
@@ -96,9 +110,10 @@ test("points accrue only when a paid order is complete", () => {
     entries: [],
     entryId: "e3",
     now,
+    pointsOpen: true,
   });
-  assert.equal(earned.points, 10);
-  assert.equal(earned.entry?.delta, 10);
+  assert.equal(earned.points, 1);
+  assert.equal(earned.entry?.delta, 1);
   assert.equal(earned.entry?.type, "EARN");
   assert.equal(earned.entry?.idempotencyKey, "earn:order-1");
 });
@@ -116,15 +131,19 @@ test("a refund before completion reduces the later earn instead of creating debt
   assert.equal(early.entry, null);
   assert.equal(early.reason, "not_earned");
   const earned = planEarnOnComplete({
-    order: order({ refundedEligibleHkd: 40 }),
+    order: order({
+      lines: [{ unitPrice: 1000, quantity: 1, designatedSale: false }],
+      refundedEligibleHkd: 400,
+    }),
     entries: [],
     entryId: "e1",
     now,
+    pointsOpen: true,
   });
   assert.equal(earned.points, 6);
 });
 
-test("partial refunds claw back down to floor of the remaining eligible spend", () => {
+test("a Phase 2 earn of 1 per HK$10 is not rewritten, and its clawback stays on that block", () => {
   const now = new Date("2026-11-03T04:00:00.000Z");
   const firstEarn = earn(10, "2026-11-02T04:00:00.000Z");
   const first = planClawback({
@@ -140,6 +159,9 @@ test("partial refunds claw back down to floor of the remaining eligible spend", 
   assert.equal(first.shortfall, 0);
   assert.equal(first.debt, false);
   assert.equal(first.entry?.delta, -4);
+  assert.equal(firstEarn.delta, 10);
+  assert.equal(firstEarn.eligibleHkd, 100);
+  assert.equal(inferEarnBlockHkd(firstEarn), 10);
   const second = planClawback({
     order: order({ refundedEligibleHkd: 40 }),
     refundEligibleHkd: 60,
@@ -152,14 +174,16 @@ test("partial refunds claw back down to floor of the remaining eligible spend", 
   assert.equal(balanceOf([firstEarn, first.entry!, second.entry!], userId), 0);
 });
 
-test("HK$25 earns 2, and refunding HK$10 leaves floor(15/10)", () => {
+test("HK$250 earns 2, and refunding HK$100 leaves floor(150/100)", () => {
   const now = new Date("2026-11-03T04:00:00.000Z");
-  const priced = order({ lines: [{ unitPrice: 25, quantity: 1, designatedSale: false }] });
-  const earned = planEarnOnComplete({ order: priced, entries: [], entryId: "e1", now });
+  const priced = order({ lines: [{ unitPrice: 250, quantity: 1, designatedSale: false }] });
+  const earned = planEarnOnComplete({ order: priced, entries: [], entryId: "e1", now, pointsOpen: true });
   assert.equal(earned.points, 2);
+  assert.equal(earned.entry?.note, "floor(250 / 100)");
+  const before = structuredClone(earned.entry);
   const claw = planClawback({
     order: priced,
-    refundEligibleHkd: 10,
+    refundEligibleHkd: 100,
     entries: [earned.entry!],
     refundId: "refund-1",
     entryId: "c1",
@@ -167,6 +191,8 @@ test("HK$25 earns 2, and refunding HK$10 leaves floor(15/10)", () => {
   });
   assert.equal(claw.applied, 1);
   assert.equal(balanceOf([earned.entry!, claw.entry!], userId), 1);
+  assert.deepEqual(earned.entry, before);
+  assert.equal(inferEarnBlockHkd(earned.entry!), 100);
 });
 
 test("31 Dec expiry wipes unused points and does not touch the next year", () => {
@@ -263,9 +289,12 @@ test("the balance snapshot shows the whole balance expiring on the coming 31 Dec
   assert.equal(snapshot.expiringPoints, 10);
   assert.equal(snapshot.expiresOn, "2026-12-31");
   assert.equal(snapshot.timezone, "Asia/Hong_Kong");
-  assert.equal(snapshot.tier, "single");
+  assert.equal(snapshot.tier, null);
+  assert.equal(snapshot.tiersApply, false);
   assert.equal(snapshot.redemptionEnabled, false);
-  assert.deepEqual(snapshot.earnRule, { pointsPerBlock: 1, eligibleHkdPerBlock: 10, rounding: "floor" });
+  assert.deepEqual(snapshot.redemption, { hkdPerPoint: 1, enabled: false });
+  assert.deepEqual(snapshot.earnRule, { pointsPerBlock: 1, eligibleHkdPerBlock: 100, rounding: "floor" });
+  assert.equal(snapshot.balance, 10);
 });
 
 test("the balance API only authorizes the signed-in user", () => {
@@ -279,4 +308,121 @@ test("the balance API only authorizes the signed-in user", () => {
     status: 403,
     error: "只能查閱自己的積分",
   });
+});
+
+test("the programme is closed unless MEMBERSHIP_POINTS_OPEN is exactly 1", () => {
+  assert.equal(membershipPointsOpen(undefined), false);
+  assert.equal(membershipPointsOpen(""), false);
+  assert.equal(membershipPointsOpen("true"), false);
+  assert.equal(membershipPointsOpen("0"), false);
+  assert.equal(membershipPointsOpen("1"), true);
+  assert.equal(membershipPointsOpen(), false);
+  const closed = planEarnOnComplete({
+    order: order(),
+    entries: [],
+    entryId: "e-closed",
+    now: new Date("2026-12-02T06:00:00.000Z"),
+  });
+  assert.equal(closed.reason, "points_closed");
+  assert.equal(closed.entry, null);
+  assert.equal(closed.points, 0);
+});
+
+test("a closed customer response hides balance, earn, and redeem", () => {
+  const snapshot = pointsSnapshot([earn(10, "2026-11-02T04:00:00.000Z")], userId, new Date("2026-12-02T06:00:00.000Z"));
+  const hidden = customerPointsResponse({ open: false, snapshot: { ...snapshot, recent: [], tierSpendHkd: 80 } });
+  assert.deepEqual(hidden, closedCustomerPoints());
+  assert.equal("balance" in hidden, false);
+  assert.equal("recent" in hidden, false);
+  assert.equal("earnRule" in hidden, false);
+  assert.equal("tierSpendHkd" in hidden, false);
+  assert.equal(hidden.redemptionEnabled, false);
+  assert.equal(hidden.earnEnabled, false);
+  const gate = customerRedemptionGate(10, false);
+  assert.equal(gate.ok, false);
+  if (!gate.ok) assert.equal(gate.status, 400);
+  const frozen = ledgerClawbackForRefund({
+    order: order(),
+    refundEligibleHkd: 100,
+    entries: [earn(10, "2026-11-02T04:00:00.000Z")],
+    refundId: "refund-closed",
+    entryId: "c-closed",
+    now: new Date("2026-12-02T06:00:00.000Z"),
+    pointsOpen: false,
+  });
+  assert.equal(frozen.entry, null);
+  assert.equal(frozen.applied, 0);
+  assert.equal(frozen.reason, "points_closed");
+});
+
+test("redemption is 1 point = HK$1 and cannot exceed balance or the amount due", () => {
+  assert.deepEqual(quoteRedemption({ points: 1, balance: 10, chargeHkd: 100 }), {
+    ok: true,
+    points: 1,
+    hkd: 1,
+    chargeAfterHkd: 99,
+  });
+  assert.equal(quoteRedemption({ points: 40, balance: 40, chargeHkd: 25 }).ok, false);
+  assert.equal(quoteRedemption({ points: 5, balance: 4, chargeHkd: 100 }).ok, false);
+  const open = customerRedemptionGate(10, true);
+  assert.deepEqual(open, { ok: true, points: 10 });
+  const plan = planRedeem({
+    userId,
+    entries: [earn(10, "2026-11-02T04:00:00.000Z")],
+    points: 3,
+    chargeHkd: 50,
+    orderId: "order-9",
+    entryId: "r1",
+    now: new Date("2026-12-02T06:00:00.000Z"),
+    pointsOpen: true,
+  });
+  assert.equal(plan.ok, true);
+  if (!plan.ok) return;
+  assert.equal(plan.hkd, 3);
+  assert.equal(plan.entry?.delta, -3);
+  assert.equal(plan.entry?.type, "ADJUST");
+  assert.equal(earn(10, "2026-11-02T04:00:00.000Z").delta, 10);
+});
+
+test("tier spend ignores points, guests, shipping, and unset thresholds", () => {
+  const spent = lifetimeEligibleSpendHkd([
+    order({ lines: [{ unitPrice: 200, quantity: 1, designatedSale: false }], shippingFee: 30, proxyFee: 15 }),
+    order({ id: "guest", userId: null, lines: [{ unitPrice: 500, quantity: 1, designatedSale: false }] }),
+    order({ id: "open", status: "PAID", lines: [{ unitPrice: 500, quantity: 1, designatedSale: false }] }),
+    order({
+      id: "preorder-deposit",
+      kind: "PREORDER",
+      status: "PAID",
+      preorderPhase: "DEPOSIT_PAID",
+      lines: [{ unitPrice: 200, quantity: 1, designatedSale: false }],
+    }),
+  ]);
+  assert.equal(spent, 200);
+  assert.equal(resolveMembershipTier(spent, UNSET_TIER_THRESHOLDS), null);
+  assert.equal(resolveMembershipTier(99999, { goldHkd: 100, blackHkd: null, diamondHkd: 500 }), null);
+  const staffSet = { goldHkd: 100, blackHkd: 200, diamondHkd: 300 };
+  assert.equal(resolveMembershipTier(0, staffSet), null);
+  assert.equal(resolveMembershipTier(100, staffSet), "金卡");
+  assert.equal(resolveMembershipTier(200, staffSet), "黑卡");
+  assert.equal(resolveMembershipTier(300, staffSet), "鑽石卡");
+});
+
+test("closed accrual does not read or write the ledger", async () => {
+  const prisma = {
+    order: {
+      findUnique() {
+        throw new Error("should not touch the database");
+      },
+    },
+    pointsLedgerEntry: {
+      deleteMany() {
+        throw new Error("should not delete ledger rows");
+      },
+      update() {
+        throw new Error("should not rewrite ledger rows");
+      },
+    },
+  };
+  const result = await accruePointsForCompletedOrder(prisma as never, "order-1", new Date(), true);
+  assert.deepEqual(result, { points: 0, reason: "points_closed" });
 });

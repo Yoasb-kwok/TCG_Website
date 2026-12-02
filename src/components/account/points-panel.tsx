@@ -6,35 +6,39 @@ import { useSession } from "next-auth/react";
 import { FoundationButton } from "@/components/foundations/button";
 import { homeContainer } from "@/components/home/home-layout";
 import { formatDate } from "@/lib/format";
-import {
-  EARN_RULE_COPY,
-  formatExpiryDate,
-  ledgerTypeLabel,
-} from "@/lib/phase2/storefront-copy";
+import { POINTS_CLOSED_COPY, formatExpiryDate, ledgerTypeLabel } from "@/lib/phase2/storefront-copy";
 
-type PointsSnapshot = {
+type OpenPoints = {
+  open: true;
   balance: number;
   expiringPoints: number;
   expiresOn: string;
   timezone: string;
   earnRule: { pointsPerBlock: number; eligibleHkdPerBlock: number; rounding: string };
   redemptionEnabled: boolean;
-  tier: string;
+  redemption: { hkdPerPoint: number; enabled: boolean };
+  tier: string | null;
+  tiersApply: boolean;
+  tierSpendHkd: number;
   recent: { id: string; type: string; delta: number; orderId: string | null; note: string | null; createdAt: string }[];
 };
 
-export function PointsPanel() {
+export function PointsPanel({ open }: { open: boolean }) {
   const { data: session, status } = useSession();
-  const [snapshot, setSnapshot] = useState<PointsSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<OpenPoints | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (!open || status !== "authenticated") return;
     let cancelled = false;
     void fetch("/api/account/points")
       .then(async (res) => {
-        const data = (await res.json()) as PointsSnapshot & { error?: string };
+        const data = (await res.json()) as OpenPoints & { error?: string; open?: boolean };
         if (!res.ok) throw new Error(data.error ?? "無法讀取積分");
+        if (data.open !== true) {
+          if (!cancelled) setSnapshot(null);
+          return;
+        }
         if (!cancelled) setSnapshot(data);
       })
       .catch((err: unknown) => {
@@ -43,7 +47,7 @@ export function PointsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [status]);
+  }, [open, status]);
 
   const signedIn = status === "authenticated" && Boolean(session?.user);
 
@@ -52,11 +56,28 @@ export function PointsPanel() {
       <div className="flex flex-col gap-3">
         <h1 className="text-[40px] font-medium leading-[1.3]">會員積分</h1>
         <p className="max-w-3xl text-[16px] leading-[1.65] text-trtcg-muted">
-          只顯示已登入會員自己的積分。訪客不會看到餘額。
+          {open
+            ? "只顯示已登入會員自己的積分。訪客不會看到餘額。"
+            : "會員積分現時暫停。不會顯示餘額，亦不能累積或抵扣。"}
         </p>
       </div>
 
-      {!signedIn ? (
+      {!open ? (
+        <div className="rounded-[24px] bg-trtcg-surface p-6 sm:p-8">
+          <ul className="flex flex-col gap-2 text-[14px] leading-[1.65]">
+            {POINTS_CLOSED_COPY.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="mt-4 text-[13px] leading-[1.6] text-trtcg-muted">
+            重新開放後的規則見
+            <Link href="/membership" className="mx-1 underline underline-offset-4">
+              會員制度及積分
+            </Link>
+            。
+          </p>
+        </div>
+      ) : !signedIn ? (
         <div className="flex flex-col items-start gap-4 rounded-[24px] bg-trtcg-surface p-8">
           <p className="text-[16px] leading-[1.65]">請先登入才可以查看餘額。訪客結帳不會累積積分。</p>
           <FoundationButton variant="primary" className="w-[180px]" nativeButton={false} render={<Link href="/login?callbackUrl=%2Faccount%2Fpoints" />}>
@@ -81,38 +102,21 @@ export function PointsPanel() {
             </p>
           </article>
           <article className="rounded-[24px] bg-trtcg-surface p-6">
-            <p className="text-[13px] text-trtcg-muted">會員</p>
-            <p className="mt-2 text-[24px] font-medium">{snapshot.tier === "single" ? "單一會員" : snapshot.tier}</p>
+            <p className="text-[13px] text-trtcg-muted">會員卡</p>
+            <p className="mt-2 text-[24px] font-medium">{snapshot.tiersApply && snapshot.tier ? snapshot.tier : "未套用"}</p>
             <p className="mt-2 text-[13px] leading-[1.6] text-trtcg-muted">
-              {snapshot.redemptionEnabled
-                ? "抵扣已開放。兌換比率以店主公佈為準，本頁不另訂。"
-                : "抵扣尚未開放。店主尚未訂立多少積分等於港幣 1 元。"}
+              {snapshot.redemption.enabled
+                ? `1 分可抵港幣 ${snapshot.redemption.hkdPerPoint} 元。`
+                : "抵扣尚未開放。"}
+              {snapshot.tiersApply
+                ? " 會員卡按消費額度劃分，不按積分。"
+                : " 金卡、黑卡、鑽石卡的消費門檻尚未設定齊全，暫不套用會員卡。"}
             </p>
           </article>
         </div>
       )}
 
-      <div className="rounded-[24px] bg-trtcg-surface p-6 sm:p-8">
-        <h2 className="text-[20px] font-medium">怎樣賺取</h2>
-        <p className="mt-3 text-[14px] leading-[1.65]">
-          每 {snapshot?.earnRule.eligibleHkdPerBlock ?? 10} 港元可計金額 {snapshot?.earnRule.pointsPerBlock ?? 1} 分，
-          {snapshot?.earnRule.rounding === "floor" ? "向下取整" : snapshot?.earnRule.rounding ?? "向下取整"}。
-        </p>
-        <ul className="mt-4 flex flex-col gap-2 text-[14px] leading-[1.65] text-trtcg-ink">
-          {EARN_RULE_COPY.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <p className="mt-4 text-[13px] leading-[1.6] text-trtcg-muted">
-          條例全文見
-          <Link href="/membership" className="mx-1 underline underline-offset-4">
-            會員制度及積分
-          </Link>
-          。
-        </p>
-      </div>
-
-      {signedIn && snapshot ? (
+      {open && signedIn && snapshot ? (
         <div className="rounded-[24px] bg-trtcg-surface p-6 sm:p-8">
           <h2 className="text-[20px] font-medium">最近紀錄</h2>
           {snapshot.recent.length === 0 ? (
