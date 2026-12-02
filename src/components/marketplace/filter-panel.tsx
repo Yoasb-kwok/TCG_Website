@@ -147,7 +147,7 @@ export function FilterPanel({
           onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
           className="size-3.5 accent-[#080808]"
         />
-        只顯示有貨
+        有現貨
       </label>
 
       <Accordion multiple defaultValue={openByDefault} className="gap-6">

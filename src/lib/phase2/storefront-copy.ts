@@ -115,6 +115,16 @@ export function purchasableVariant<T extends { stock: number; price: number; isP
   );
 }
 
+/**
+ * 商品列表的缺貨。顧客沒有任何可加入的規格時才算缺貨：
+ * 沒有「有售價、庫存大於 0、不是預購」的規格，也沒有有售價的預購。
+ */
+export function productIsOutOfStock<T extends { stock: number; price: number; isPreorder?: boolean }>(
+  variants: readonly T[],
+): boolean {
+  return purchasableVariant(variants) == null;
+}
+
 export function variantAvailabilityLabel(variant: {
   stock: number;
   isPreorder?: boolean;

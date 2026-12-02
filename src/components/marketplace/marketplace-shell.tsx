@@ -17,16 +17,11 @@ import { FilterPanel } from "@/components/marketplace/filter-panel";
 import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { ProductsLoading } from "@/components/marketplace/products-loading";
 import { CatalogProductCard, CatalogProductRow } from "@/components/marketplace/catalog-product-card";
-import {
-  CatalogViewToggle,
-  CategorySearch,
-  SeriesFilterMenu,
-} from "@/components/marketplace/catalog-toolbar";
+import { CatalogViewToggle, CategorySearch } from "@/components/marketplace/catalog-toolbar";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
 import { catalogGame } from "@/lib/games";
-import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
-import { buildStorefrontFilterOptions, selectStorefrontSetCode } from "@/lib/storefront-filters";
+import { productIsOutOfStock } from "@/lib/phase2/storefront-copy";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
 import {
   STOREFRONT_SORT_OPTIONS,
@@ -39,6 +34,17 @@ import {
   type FilterState,
 } from "@/lib/storefront-query";
 import type { ProductsResponse } from "@/lib/types";
+
+function withoutInStock(key: string) {
+  const params = new URLSearchParams(key);
+  params.delete("inStock");
+  return params.toString();
+}
+
+/** The products page swaps the generic demo for CATALOG_FRAME_PRODUCTS. Those ids stay on the first paint only. */
+function isFrameOverlay(data: ProductsResponse) {
+  return data.products.some((product) => product.id.startsWith("frame-"));
+}
 
 export function MarketplaceShell({
   initialData,
@@ -75,8 +81,17 @@ export function MarketplaceShell({
   const currentPage = urlChanged || categoryChanged ? 1 : page;
   const activeFilters = categoryChanged ? applyCategoryFilters(filters, searchParams) : filters;
   const activeKey = storefrontRequestParams(searchParams, activeFilters, currentPage).toString();
+  const frameInStock =
+    isFrameOverlay(initialData) &&
+    activeFilters.inStock &&
+    withoutInStock(activeKey) === withoutInStock(initialKey)
+      ? initialData.products.filter((product) => !productIsOutOfStock(product.variants))
+      : null;
+  const frameShown: ProductsResponse | null = frameInStock
+    ? { ...initialData, products: frameInStock, total: frameInStock.length, totalPages: 1 }
+    : null;
   const serverMatch = activeKey === initialKey ? { key: initialKey, data: initialData } : null;
-  const shown = catalogForRequest(serverMatch ?? result, activeKey);
+  const shown = frameShown ?? catalogForRequest(serverMatch ?? result, activeKey);
   const catalogReady = shown !== null;
   const game = catalogGame(searchParams.get("game"));
   const comingSoon = Boolean(game && !game.supported);
@@ -116,9 +131,13 @@ export function MarketplaceShell({
     }
   };
 
-  const { grouped } = usePublicTaxonomy();
   const searchQuery = searchParams.get("search")?.trim() ?? "";
   const filterSource = shown ?? result.data;
+  const listedProducts = shown
+    ? activeFilters.inStock
+      ? shown.products.filter((product) => !productIsOutOfStock(product.variants))
+      : shown.products
+    : [];
   const categoryCaption = describeProductCategoryQuery({
     type: searchParams.get("type"),
     language: searchParams.get("language"),
@@ -128,10 +147,6 @@ export function MarketplaceShell({
   const latestListing = searchParams.get("listing") === "latest";
   const catalogView = searchParams.get("view") === "list" ? "list" : "grid";
   const hasCategory = Boolean(categoryCaption || game || latestListing);
-  const seriesOptions = buildStorefrontFilterOptions(
-    { setCodes: filterSource?.selectionSetCodes ?? [] },
-    { setCodes: grouped.SET_CODE },
-  ).setCodes;
 
   const setCatalogView = (next: "grid" | "list") => {
     const params = new URLSearchParams(searchParams.toString());
@@ -176,10 +191,14 @@ export function MarketplaceShell({
           {shown && !comingSoon && (
             <p className="text-[16px] leading-[1.65] text-trtcg-muted">
               {searchQuery && !hasCategory
-                ? `找到 ${shown.total} 件相關商品${
+                ? `找到 ${
+                    activeFilters.inStock && shown.totalPages <= 1 ? listedProducts.length : shown.total
+                  } 件相關商品${
                     shown.catalog && shown.catalog.total > 0 ? `，卡表 ${shown.catalog.total} 張` : ""
                   }`
-                : `共 ${shown.total} 件商品`}
+                : `共 ${
+                    activeFilters.inStock && shown.totalPages <= 1 ? listedProducts.length : shown.total
+                  } 件商品`}
             </p>
           )}
         </div>
@@ -189,17 +208,6 @@ export function MarketplaceShell({
       <div className="flex flex-col items-start gap-8 xl:flex-row">
         <div className="flex w-full min-w-0 shrink-0 flex-col gap-6 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:w-[248px] xl:overflow-x-hidden xl:overflow-y-auto">
           <GameLineNav idPrefix="desk" listClassName="max-h-80 overflow-y-auto xl:max-h-none xl:overflow-visible" />
-          {!comingSoon && filterSource ? (
-            <div className="hidden xl:block">
-              <FilterPanel
-                filters={activeFilters}
-                onChange={changeFilters}
-                availableFilters={filterSource.filters}
-                idPrefix="desk"
-                className="xl:w-full"
-              />
-            </div>
-          ) : null}
         </div>
 
         <div className="flex w-full min-w-0 flex-1 flex-col gap-6" data-product-list={comingSoon ? "coming-soon" : shown ? "ready" : "pending"}>
@@ -211,7 +219,7 @@ export function MarketplaceShell({
             <Sheet>
               <SheetTrigger
                 render={
-                  <Button variant="outline" className="border-[#080808] bg-white text-[#0a0a09] xl:hidden">
+                  <Button variant="outline" className="border-[#080808] bg-white text-[#0a0a09]">
                     <Filter className="mr-2 h-4 w-4" />
                     篩選
                   </Button>
@@ -231,37 +239,26 @@ export function MarketplaceShell({
                 )}
               </SheetContent>
             </Sheet>
-            <p className="hidden text-[14px] font-medium leading-[1.45] text-trtcg-ink xl:block">篩選</p>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              <SeriesFilterMenu
-                options={seriesOptions}
-                selected={activeFilters.setCodes}
-                onToggle={(code) =>
-                  changeFilters({
-                    ...activeFilters,
-                    ...selectStorefrontSetCode(activeFilters, code),
-                  })
-                }
-              />
+            <div className="ml-auto hidden items-center gap-2 xl:flex">
               <CatalogViewToggle value={catalogView} onChange={setCatalogView} />
+              <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
+                <span>排序</span>
+                <select
+                  aria-label="排序"
+                  value={activeFilters.sort}
+                  onChange={(event) =>
+                    changeFilters({ ...activeFilters, sort: event.target.value as ProductSort })
+                  }
+                  className="h-[48px] w-[200px] rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-bold text-trtcg-header"
+                >
+                  {STOREFRONT_SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
-              <span>排序</span>
-              <select
-                aria-label="排序"
-                value={activeFilters.sort}
-                onChange={(event) =>
-                  changeFilters({ ...activeFilters, sort: event.target.value as ProductSort })
-                }
-                className="h-[48px] w-[200px] rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-bold text-trtcg-header"
-              >
-                {STOREFRONT_SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
           {shown ? (
             <>
@@ -272,7 +269,7 @@ export function MarketplaceShell({
                   hint="官方卡名對照。未上架的卡沒有售價，也不會加入購物車。"
                 />
               )}
-              {shown.products.length === 0 ? (
+              {listedProducts.length === 0 ? (
                 <p className="py-24 text-center text-muted-foreground">
                   {shown.catalog && shown.catalog.total > 0
                     ? "沒有上架商品。上面是卡表對照。"
@@ -282,13 +279,13 @@ export function MarketplaceShell({
                 <>
                   {catalogView === "list" ? (
                     <div className="flex flex-col gap-2">
-                      {shown.products.map((product) => (
+                      {listedProducts.map((product) => (
                         <CatalogProductRow key={product.id} product={product} />
                       ))}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                      {shown.products.map((product) => (
+                      {listedProducts.map((product) => (
                         <CatalogProductCard key={product.id} product={product} />
                       ))}
                     </div>
