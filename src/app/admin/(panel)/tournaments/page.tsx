@@ -2,12 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { formatDate, formatPrice } from "@/lib/format";
-import Link from "next/link";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { StaffBoardLinks } from "@/components/tournaments/staff-board-links";
-import { liveBoardHref } from "@/lib/tournament-board";
 
 interface Registration {
   id: string;
@@ -78,19 +75,9 @@ export default function AdminTournamentsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">店賽報名</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            賽事管理同報名名單。現場計時同比分由「計分板 / 計時」寫入，電視打開公開計分板即可看到。試賽計分仍然只留喺這部電腦。
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">賽事管理同報名名單。</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StaffBoardLinks />
-          <Link
-            href="/tournaments/live"
-            target="_blank"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            公開計分板
-          </Link>
           <Button
             onClick={() => setShowForm(!showForm)}
             className="bg-primary text-primary-foreground hover:bg-primary/90"
@@ -210,13 +197,6 @@ export default function AdminTournamentsPage() {
                     {t.entryFee > 0 ? formatPrice(t.entryFee) : "免費"}
                   </p>
                 </div>
-                <Link
-                  href={liveBoardHref(t)}
-                  target="_blank"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  本機計分
-                </Link>
               </div>
             </div>
 

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Maximize, Pause, Play, RotateCcw, Settings, Users } from "lucide-react";
-import { StaffBoardLinks } from "@/components/tournaments/staff-board-links";
 import {
   Dialog,
   DialogContent,
@@ -658,19 +657,6 @@ export function LiveBoard({ remote = false, embedded = false }: { remote?: boole
             ) : (
               <Link href="/tournaments" className="text-xs font-medium text-pink-300 hover:text-pink-200">
                 ← 店賽
-              </Link>
-            )}
-            <StaffBoardLinks
-              tone="dark"
-              current={remote ? "live" : storedKey === SHOP_TEST_BOARD_KEY ? "test" : undefined}
-            />
-            {remote && (
-              <Link
-                href="/tournaments/live"
-                target="_blank"
-                className="text-xs font-medium text-pink-300 hover:text-pink-200"
-              >
-                公開計分板
               </Link>
             )}
             <p className="text-xs text-zinc-400">瑞士輪 · 勝 3 · 和 1 · 負 0 · 同分比 OMP、GWP、OGP</p>

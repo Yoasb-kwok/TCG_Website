@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,20 +49,13 @@ export function ProductCard({
       )}
     >
       <Link href={href} className="relative block aspect-[3/4] overflow-hidden bg-muted">
-        {imageUrl ? (
-          <Image
-            src={imageUrl}
-            alt={product.name}
-            fill
-            className="object-contain p-2 transition group-hover:scale-105"
-            sizes="(max-width: 768px) 50vw, 25vw"
-            unoptimized
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted-foreground">
-            無圖片
-          </div>
-        )}
+        <SafeProductImage
+          src={imageUrl}
+          alt={product.name}
+          fill
+          className="object-contain p-2 transition group-hover:scale-105"
+          sizes="(max-width: 768px) 50vw, 25vw"
+        />
         {(product.rarityTier || product.rarity) && (
           <Badge className="absolute left-2 top-2 max-w-[90%] truncate bg-background/80 text-[10px]">
             {product.rarityTier

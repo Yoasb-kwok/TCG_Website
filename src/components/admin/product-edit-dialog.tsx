@@ -23,10 +23,12 @@ import {
 import {
   filterSealedProductTypeOptions,
   getProductTypeDisplayLabel,
+  isAccessoryProductType,
   isCardPackProductType,
   isSingleProductType,
 } from "@/lib/product-type-display";
 import { catalogBuybackPayload } from "@/lib/buyback-catalog";
+import { readUploadResponse } from "@/lib/image-upload";
 import { cn } from "@/lib/utils";
 import { useTaxonomy } from "@/providers/taxonomy-provider";
 import type { AdminProduct } from "@/components/admin/products-table";
@@ -38,14 +40,20 @@ interface ProductEditDialogProps {
   onSaved: () => void;
 }
 
+function withCurrentOption<T extends { id: string; value: string; label: string }>(
+  options: T[],
+  value: string,
+): T[] {
+  if (!value || options.some((option) => option.value === value)) return options;
+  return [{ id: `current-${value}`, value, label: value } as T, ...options];
+}
+
 async function uploadImage(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) {
-    throw new Error(data.error ?? "圖片上傳失敗");
-  }
+  const data = await readUploadResponse(res);
+  if ("error" in data) throw new Error(data.error);
   return data.url;
 }
 
@@ -56,13 +64,6 @@ export function ProductEditDialog({
   onSaved,
 }: ProductEditDialogProps) {
   const { optionsFor, labelFor, grouped } = useTaxonomy();
-  const setOptions = optionsFor("SET_CODE");
-  const sealedTypeOptions = filterSealedProductTypeOptions(
-    grouped.PRODUCT_TYPE,
-  );
-  const rarityOptions = optionsFor("RARITY");
-  const categoryOptions = optionsFor("CARD_CATEGORY");
-  const attributeOptions = optionsFor("POKEMON_ATTRIBUTE");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState("");
@@ -87,7 +88,18 @@ export function ProductEditDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const cardNumberOptions = optionsFor("CARD_NUMBER", setCode || null);
+  const sealedTypeOptions = filterSealedProductTypeOptions(grouped.PRODUCT_TYPE);
+  const setOptions = withCurrentOption(optionsFor("SET_CODE"), setCode);
+  const rarityOptions = withCurrentOption(optionsFor("RARITY"), rarityTier);
+  const attributeOptions = withCurrentOption(optionsFor("POKEMON_ATTRIBUTE"), pokemonType);
+  const accessoryTypeOptions = withCurrentOption(
+    [
+      ...grouped.PRODUCT_TYPE.filter((option) => option.active !== false && option.value === "ACCESSORY"),
+      ...sealedTypeOptions,
+    ],
+    sealedType,
+  );
+  const cardNumberOptions = withCurrentOption(optionsFor("CARD_NUMBER", setCode || null), cardNumber);
 
   useEffect(() => {
     if (!product || !open) return;
@@ -98,7 +110,7 @@ export function ProductEditDialog({
     setRarityTier(product.rarityTier ?? "");
     setCardCategory(product.cardCategory ?? "");
     setPokemonType(product.pokemonType ?? "");
-    if (isCardPackProductType(product.type)) {
+    if (isCardPackProductType(product.type) || product.type === "ACCESSORY") {
       setSealedType(product.type);
     } else {
       setSealedType("");
@@ -165,8 +177,8 @@ export function ProductEditDialog({
       let body: Record<string, unknown>;
 
       if (isSingleProductType(product.type)) {
-        if (!setCode || !rarityTier || !cardCategory) {
-          setError("請填寫系列、稀有度與類型");
+        if (!setCode || !rarityTier) {
+          setError("請填寫系列與稀有度");
           setLoading(false);
           return;
         }
@@ -175,11 +187,11 @@ export function ProductEditDialog({
           setCode,
           cardNumber: cardNumber.trim() || undefined,
           rarityTier,
-          cardCategory,
+          ...(cardCategory ? { cardCategory } : {}),
           pokemonType: pokemonType || undefined,
           isFoil,
         };
-      } else if (isCardPackProductType(product.type)) {
+      } else if (isCardPackProductType(product.type) || isAccessoryProductType(product.type)) {
         if (!sealedType) {
           setError("請選擇商品類型");
           setLoading(false);
@@ -199,8 +211,11 @@ export function ProductEditDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; needsBuybackPersisted?: boolean };
       if (!res.ok) throw new Error(data.error ?? "更新失敗");
+      if (data.needsBuybackPersisted === false) {
+        throw new Error("其他欄位已儲存。是否需回收要等 ProductVariant.needsBuyback 欄位（#66）套用後才寫得入，這次沒有改到回收價或希望回收數量。");
+      }
 
       const flags = await fetch(`/api/admin/variants/${v.id}`, {
         method: "PATCH",
@@ -265,6 +280,7 @@ export function ProductEditDialog({
                     }}
                     className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
                   >
+                    <option value="">請選擇</option>
                     {setOptions.map((s) => (
                       <option key={s.id} value={s.value}>
                         {s.label}
@@ -288,9 +304,12 @@ export function ProductEditDialog({
                       ))}
                     </select>
                   ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      此系列尚無卡號
-                    </p>
+                    <Input
+                      value={cardNumber}
+                      onChange={(e) => setCardNumber(e.target.value)}
+                      placeholder="此系列尚無卡號，可自行填寫"
+                      className={cn("mt-1", FORM_FIELD_INPUT_CLASS)}
+                    />
                   )}
                 </div>
               </div>
@@ -302,6 +321,7 @@ export function ProductEditDialog({
                     onChange={(e) => setRarityTier(e.target.value)}
                     className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
                   >
+                    <option value="">請選擇</option>
                     {rarityOptions.map((r) => (
                       <option key={r.id} value={r.value}>
                         {r.label}
@@ -310,18 +330,16 @@ export function ProductEditDialog({
                   </select>
                 </div>
                 <div>
-                  <Label>類型 *</Label>
+                  <Label>類型</Label>
                   <select
-                    value={cardCategory}
-                    onChange={(e) => setCardCategory(e.target.value)}
+                    value=""
+                    aria-label="類型"
+                    disabled
                     className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
                   >
-                    {categoryOptions.map((c) => (
-                      <option key={c.id} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
+                    <option value="">請選擇</option>
                   </select>
+                  <p className="mt-1 text-xs text-muted-foreground">類型清單尚未由店主提供，這裡先留空。</p>
                 </div>
               </div>
               {showAttribute && (
@@ -353,7 +371,7 @@ export function ProductEditDialog({
             </>
           )}
 
-          {product && isCardPackProductType(product.type) && (
+          {product && (isCardPackProductType(product.type) || isAccessoryProductType(product.type)) && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>商品類型</Label>
@@ -362,7 +380,7 @@ export function ProductEditDialog({
                   onChange={(e) => setSealedType(e.target.value)}
                   className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
                 >
-                  {sealedTypeOptions.map((t) => (
+                  {(isAccessoryProductType(product.type) ? accessoryTypeOptions : sealedTypeOptions).map((t) => (
                     <option key={t.id} value={t.value}>
                       {t.label}
                     </option>
@@ -411,6 +429,10 @@ export function ProductEditDialog({
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input type="checkbox" checked={designatedSale} onChange={(e) => setDesignatedSale(e.target.checked)} />
             指定特價（不計積分）
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input type="checkbox" checked={needsBuyback} onChange={(e) => setNeedsBuyback(e.target.checked)} />
+            是否需回收
           </label>
           <p className="text-xs text-muted-foreground">這兩個旗標寫入規格，不會改動目錄匯入或示範商品。</p>
 

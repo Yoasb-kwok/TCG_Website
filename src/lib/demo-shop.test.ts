@@ -60,7 +60,11 @@ describe("demo surfaces", () => {
     for (const tab of POS_TABS) {
       const href = demoPosPath(tab.href);
       assert.equal(href === "/pos/demo" || href.startsWith("/pos/demo/"), true);
-      assert.equal(isDemoPosDesk(href.slice("/pos/demo/".length)) || href === "/pos/demo", true);
+      const desk = href.slice("/pos/demo/".length);
+      assert.equal(
+        href === "/pos/demo" || isDemoPosDesk(desk) || desk === "special-orders",
+        true,
+      );
     }
   });
 });

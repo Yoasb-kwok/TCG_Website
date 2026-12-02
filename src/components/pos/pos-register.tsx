@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
@@ -463,7 +463,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
   return (
     <PosShell current="register" demo={demo} sell>
       <div className="contents" onPointerDown={() => primePosAudio()} onKeyDown={() => primePosAudio()}>
-      <div className="flex h-full min-h-0 flex-col gap-6 overflow-auto px-4 py-6 lg:px-16 lg:py-8">
+      <div className="flex h-full min-h-0 flex-col gap-3 overflow-auto px-3 py-3 lg:px-8 lg:py-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className={posTitle}>收銀</h1>
@@ -477,7 +477,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
           />
         </div>
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_454px]">
+        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
           <section className="flex min-w-0 flex-col gap-[18px]">
             <div className="flex flex-wrap items-center gap-3">
               <label className="min-w-[240px] flex-1" htmlFor="pos-scan">
@@ -605,17 +605,11 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                       )}
                       style={{ backgroundColor: posPastel(index) }}
                     >
-                      <span className={cn(styles.art, "relative block overflow-hidden rounded-[14px] bg-[#faf8f3]")}>
-                        {image ? (
-                          <Image src={image.url} alt="" fill className="object-contain p-1.5" sizes="160px" unoptimized />
-                        ) : (
-                          <span className="absolute inset-0 flex items-center justify-center text-[11px] font-bold tracking-wide text-[#b7b1a8]" aria-hidden>
-                            TCG
-                          </span>
-                        )}
+                      <span className={cn(styles.art, "relative block overflow-hidden rounded-[10px] bg-[#faf8f3]")}>
+                        <SafeProductImage src={image?.url} alt="" fill className="object-contain p-1" sizes="120px" />
                       </span>
-                      <span className="line-clamp-2 text-[14px] font-bold leading-snug text-[#171514]">{product.name}</span>
-                      <span className="line-clamp-2 text-[12px] leading-snug text-[#706c68]">{meta}</span>
+                      <span className="line-clamp-2 text-[12px] font-bold leading-snug text-[#171514]">{product.name}</span>
+                      <span className="line-clamp-1 text-[11px] leading-snug text-[#706c68]">{meta}</span>
                       <span className="mt-auto pt-0.5 text-[16px] font-bold text-[#171514]">
                         {variant && variant.price > 0 ? formatPrice(variant.price) : "未定價"}
                       </span>
@@ -670,9 +664,9 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
             </form>
           </section>
 
-          <aside className="flex flex-col gap-3.5 rounded-[20px] border border-[rgba(222,214,203,0.7)] bg-white p-[22px] shadow-[0_10px_14px_rgba(74,44,22,0.1)]">
+          <aside className="flex flex-col gap-2.5 rounded-[16px] border border-[rgba(222,214,203,0.7)] bg-white p-3.5 shadow-[0_10px_14px_rgba(74,44,22,0.1)]">
             <div className="flex items-start justify-between">
-              <h2 className="text-[25px] font-bold text-[#171514]">購物車</h2>
+              <h2 className="text-[18px] font-bold text-[#171514]">購物車</h2>
               <span className="inline-flex items-center rounded-full bg-[#090909] px-3.5 py-2 text-[14px] font-bold text-white">
                 {itemCount} 件
               </span>
@@ -682,55 +676,45 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                 撳左邊商品加入購物車。沒有貨品資料可以手動加。
               </p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-1">
                 {lines.map((line) => (
-                  <li key={line.key} className="rounded-[12px] bg-[#faf8f3] p-3">
-                    <div className="flex items-start justify-between gap-3 text-[15px] font-bold text-[#171514]">
-                      <p className="min-w-0">
-                        {line.name}
-                        {line.quantity > 1 ? ` × ${line.quantity}` : ""}
-                      </p>
-                      <p className="shrink-0 tabular-nums">{formatPrice(lineTotal(line))}</p>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        aria-label={`減少 ${line.name}`}
-                        onClick={() => patchLine(line.key, { quantity: Math.max(1, line.quantity - 1) })}
-                        className={cn(styles.pop, "flex size-8 items-center justify-center rounded-full border border-[#ded6cb] text-[16px] font-bold")}
-                      >
-                        −
-                      </button>
-                      <span className="w-6 text-center text-[14px] font-bold tabular-nums">{line.quantity}</span>
-                      <button
-                        type="button"
-                        aria-label={`增加 ${line.name}`}
-                        onClick={() => patchLine(line.key, { quantity: line.quantity + 1 })}
-                        className={cn(styles.pop, "flex size-8 items-center justify-center rounded-full border border-[#ded6cb] text-[16px] font-bold")}
-                      >
-                        +
-                      </button>
-                      <label className="ml-1 text-[12px] font-bold text-[#706c68]">
-                        售價
-                        <input
-                          type="number"
-                          min={0}
-                          aria-label={`${line.name} 售價`}
-                          value={line.unitPrice}
-                          onChange={(event) =>
-                            patchLine(line.key, { unitPrice: Math.max(0, Number(event.target.value) || 0) })
-                          }
-                          className={cn(styles.search, "mt-1 h-8 w-20 rounded-[10px] border border-[#ded6cb] bg-white px-2 text-right text-[14px] font-bold text-[#171514] outline-none")}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="ml-auto text-[12px] font-bold text-[#9a3412]"
-                        onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
-                      >
-                        刪走
-                      </button>
-                    </div>
+                  <li key={line.key} className="flex items-center gap-1.5 rounded-[10px] bg-[#faf8f3] px-2 py-1.5">
+                    <p className="min-w-0 flex-1 truncate text-[13px] font-bold text-[#171514]">{line.name}</p>
+                    <button
+                      type="button"
+                      aria-label={`減少 ${line.name}`}
+                      onClick={() => patchLine(line.key, { quantity: Math.max(1, line.quantity - 1) })}
+                      className={cn(styles.pop, "flex size-7 items-center justify-center rounded-full border border-[#ded6cb] text-[14px] font-bold")}
+                    >
+                      −
+                    </button>
+                    <span className="w-5 text-center text-[13px] font-bold tabular-nums">{line.quantity}</span>
+                    <button
+                      type="button"
+                      aria-label={`增加 ${line.name}`}
+                      onClick={() => patchLine(line.key, { quantity: line.quantity + 1 })}
+                      className={cn(styles.pop, "flex size-7 items-center justify-center rounded-full border border-[#ded6cb] text-[14px] font-bold")}
+                    >
+                      +
+                    </button>
+                    <input
+                      type="number"
+                      min={0}
+                      aria-label={`${line.name} 售價`}
+                      value={line.unitPrice}
+                      onChange={(event) =>
+                        patchLine(line.key, { unitPrice: Math.max(0, Number(event.target.value) || 0) })
+                      }
+                      className={cn(styles.search, "h-7 w-16 rounded-[8px] border border-[#ded6cb] bg-white px-1.5 text-right text-[13px] font-bold text-[#171514] outline-none")}
+                    />
+                    <p className="w-16 shrink-0 text-right text-[13px] font-bold tabular-nums">{formatPrice(lineTotal(line))}</p>
+                    <button
+                      type="button"
+                      className="text-[12px] font-bold text-[#9a3412]"
+                      onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
+                    >
+                      刪走
+                    </button>
                   </li>
                 ))}
               </ul>

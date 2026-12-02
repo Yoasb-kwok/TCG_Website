@@ -14,6 +14,7 @@ import {
   isCardPackProductType,
   isSingleProductType,
 } from "@/lib/product-type-display";
+import { persistNeedsBuyback, readNeedsBuyback } from "@/lib/needs-buyback";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 
 export async function GET(
@@ -72,7 +73,7 @@ export async function PATCH(
     barcode?: string | null;
     buybackPrice?: number | null;
     targetBuybackQty?: number | null;
-    needsBuyback?: boolean | null;
+    needsBuyback?: boolean | null | "";
   };
 
   const offer = catalogBuybackPatch(body);
@@ -95,11 +96,16 @@ export async function PATCH(
     return NextResponse.json({ error: "商品缺少規格資料" }, { status: 400 });
   }
 
+  const needsBuyback = readNeedsBuyback(body.needsBuyback);
+  if (needsBuyback === "invalid") {
+    return NextResponse.json({ error: "是否需回收必須是布林值" }, { status: 400 });
+  }
+
   try {
     if (isSingleProductType(existing.type)) {
-      if (!body.name?.trim() || !body.setCode || !body.rarityTier || !body.cardCategory) {
+      if (!body.name?.trim() || !body.setCode || !body.rarityTier) {
         return NextResponse.json(
-          { error: "請填寫卡牌名稱、系列、稀有度與類型" },
+          { error: "請填寫卡牌名稱、系列與稀有度" },
           { status: 400 },
         );
       }
@@ -111,7 +117,7 @@ export async function PATCH(
         setCode: body.setCode,
         cardNumber: body.cardNumber,
         rarityTier: body.rarityTier,
-        cardCategory: body.cardCategory,
+        ...(body.cardCategory?.trim() ? { cardCategory: body.cardCategory.trim() } : {}),
         pokemonType: body.pokemonType,
         price: body.price,
         stock: body.stock,
@@ -121,7 +127,9 @@ export async function PATCH(
         barcode: body.barcode,
         ...offer.data,
       });
-      return NextResponse.json({ product });
+      const needsBuybackPersisted =
+        needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
+      return NextResponse.json({ product, needsBuybackPersisted });
     }
 
     if (isCardPackProductType(existing.type)) {
@@ -142,7 +150,9 @@ export async function PATCH(
         barcode: body.barcode,
         ...offer.data,
       });
-      return NextResponse.json({ product });
+      const needsBuybackPersisted =
+        needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
+      return NextResponse.json({ product, needsBuybackPersisted });
     }
 
     if (isAccessoryProductType(existing.type)) {
@@ -162,7 +172,9 @@ export async function PATCH(
         ...offer.data,
         ...accessoryTypeSetFromBody(body),
       });
-      return NextResponse.json({ product });
+      const needsBuybackPersisted =
+        needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
+      return NextResponse.json({ product, needsBuybackPersisted });
     }
 
     if (body.name) {
@@ -189,7 +201,9 @@ export async function PATCH(
       where: { id },
       include: { variants: true, images: true },
     });
-    return NextResponse.json({ product });
+    const needsBuybackPersisted =
+      needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
+    return NextResponse.json({ product, needsBuybackPersisted });
   } catch (err) {
     return NextResponse.json({ error: describeProductWriteError(err, "更新失敗") }, { status: 400 });
   }

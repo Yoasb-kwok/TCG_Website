@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { ShoppingCart } from "lucide-react";
 import { FoundationButton } from "@/components/foundations/button";
 import { Badge } from "@/components/ui/badge";
@@ -79,21 +79,15 @@ export function ProductDetail({
         <div className="flex flex-col items-start gap-10 xl:flex-row xl:gap-[64px]">
           <div className="w-full xl:w-[608px] xl:shrink-0">
             <div className="flex min-h-[420px] w-full items-center justify-center rounded-[24px] bg-trtcg-surface p-6 shadow-trtcg-card sm:p-12 xl:h-[680px] xl:w-[608px]">
-              {image ? (
-                <div className="flex aspect-[440/580] w-full max-w-[440px] items-center justify-center">
-                  <Image
-                    src={image.url}
-                    alt={image.alt || product.name}
-                    width={440}
-                    height={580}
-                    className="h-full w-full object-contain"
-                    unoptimized
-                    preload
-                  />
-                </div>
-              ) : (
-                <div className="text-[14px] text-trtcg-muted">無圖片</div>
-              )}
+              <div className="flex aspect-[440/580] w-full max-w-[440px] items-center justify-center">
+                <SafeProductImage
+                  src={image?.url}
+                  alt={image?.alt || product.name}
+                  width={440}
+                  height={580}
+                  className="h-full w-full object-contain"
+                />
+              </div>
             </div>
             {product.images.length > 1 && (
               <div className="mt-3 flex gap-2">
@@ -108,14 +102,7 @@ export function ProductDetail({
                     )}
                     aria-label={`查看圖片 ${index + 1}`}
                   >
-                    <Image
-                      src={item.url}
-                      alt=""
-                      fill
-                      className="object-contain p-1"
-                      sizes="48px"
-                      unoptimized
-                    />
+                    <SafeProductImage src={item.url} alt="" fill className="object-contain p-1" sizes="48px" />
                   </button>
                 ))}
               </div>
@@ -229,21 +216,13 @@ export function ProductDetail({
       <div className="mt-6 grid gap-8 md:grid-cols-2">
         <div>
           <div className="relative aspect-[3/4] overflow-hidden rounded-lg border border-border bg-muted">
-            {image ? (
-              <Image
-                src={image.url}
-                alt={image.alt || product.name}
-                fill
-                className="object-contain p-4"
-                sizes="(max-width: 768px) 100vw, 480px"
-                unoptimized
-                priority
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                無圖片
-              </div>
-            )}
+            <SafeProductImage
+              src={image?.url}
+              alt={image?.alt || product.name}
+              fill
+              className="object-contain p-4"
+              sizes="(max-width: 768px) 100vw, 480px"
+            />
           </div>
           {product.images.length > 1 && (
             <div className="mt-3 flex gap-2">
@@ -258,14 +237,7 @@ export function ProductDetail({
                   )}
                   aria-label={`查看圖片 ${index + 1}`}
                 >
-                  <Image
-                    src={item.url}
-                    alt=""
-                    fill
-                    className="object-contain p-1"
-                    sizes="48px"
-                    unoptimized
-                  />
+                  <SafeProductImage src={item.url} alt="" fill className="object-contain p-1" sizes="48px" />
                 </button>
               ))}
             </div>

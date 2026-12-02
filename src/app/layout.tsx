@@ -6,6 +6,7 @@ import { AuthSessionProvider } from "@/providers/session-provider";
 import { CartProvider } from "@/providers/cart-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { SITE_BRAND, SITE_TAGLINE } from "@/lib/constants";
+import { getSiteBrand } from "@/lib/site-brand";
 import { resolveSocialLinks } from "@/lib/social";
 import { resolveWhatsAppHref } from "@/lib/whatsapp";
 import {
@@ -53,6 +54,7 @@ export default async function RootLayout({
   const themePreference: ThemePreference =
     pref === "light" || pref === "dark" || pref === "system" ? pref : "dark";
   const whatsappHref = resolveWhatsAppHref();
+  const brand = await getSiteBrand();
 
   return (
     <html
@@ -71,6 +73,7 @@ export default async function RootLayout({
               <StorefrontFrame
                 whatsappHref={whatsappHref}
                 socialLinks={resolveSocialLinks({ whatsappHref })}
+                brand={brand}
               >
                 {children}
               </StorefrontFrame>

@@ -15,17 +15,6 @@ const quietClass =
 const detailClass =
   "inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted";
 
-function StartTournamentLink() {
-  return (
-    <Link
-      href="/tournaments/live"
-      className="inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted"
-    >
-      現場計分板
-    </Link>
-  );
-}
-
 function DetailsLink({ slug }: { slug: string }) {
   return (
     <Link href={`/tournaments/${slug}`} className={detailClass}>
@@ -40,7 +29,6 @@ export function RegistrationForm({
   startsAt,
   location,
   closedLabel,
-  showScoreboard = false,
   accountEmail = null,
   accountName = null,
 }: {
@@ -49,7 +37,6 @@ export function RegistrationForm({
   startsAt: string;
   location: string;
   closedLabel: string | null;
-  showScoreboard?: boolean;
   accountEmail?: string | null;
   accountName?: string | null;
 }) {
@@ -73,7 +60,6 @@ export function RegistrationForm({
         <p className="mt-2 text-sm text-muted-foreground">此賽事已不再接受報名</p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <DetailsLink slug={slug} />
-          {showScoreboard ? <StartTournamentLink /> : null}
           <Link
             href="/tournaments"
             className="inline-flex h-8 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted"
@@ -116,7 +102,6 @@ export function RegistrationForm({
             <CancelRegistrationButton slug={slug} onCancelled={() => setDone(false)} />
           ) : null}
           <DetailsLink slug={slug} />
-          {showScoreboard ? <StartTournamentLink /> : null}
           <Link
             href="/tournaments"
             className="inline-flex h-8 items-center justify-center rounded-lg bg-white px-3 text-sm font-medium text-black hover:bg-white/90"
@@ -215,7 +200,6 @@ export function RegistrationForm({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {showScoreboard ? <StartTournamentLink /> : null}
         <DetailsLink slug={slug} />
         <Button
           type="submit"

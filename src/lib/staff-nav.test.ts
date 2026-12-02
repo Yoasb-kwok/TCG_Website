@@ -39,19 +39,23 @@ describe("storefront nav parity", () => {
   it("keeps the shop links the buyback desk reuses", () => {
     assert.deepEqual(
       NAV_ITEMS.map((item) => item.label),
-      ["商品", "最新預訂", "店賽", "關於我們", "送貨方式", "付款方式", "單卡回收"],
+      ["商品", "最新預訂", "關於我們", "送貨方式", "付款方式", "單卡回收"],
     );
     assert.deepEqual(
       NAV_ITEMS.map((item) => item.href),
       [
         "/products",
-        "/products?type=SEALED_BOX",
-        "/tournaments",
+        "/products?listing=latest",
         "/about",
         "/shipping",
         "/payment",
         "/recycle",
       ],
     );
+    const posIds = POS_TABS.map((tab) => tab.id) as string[];
+    const posLabels = POS_TABS.map((tab) => tab.label) as string[];
+    assert.equal(posIds.includes("scoreboard"), false);
+    assert.equal(posLabels.includes("計分板"), false);
+    assert.equal(posLabels.includes("訂貨"), true);
   });
 });

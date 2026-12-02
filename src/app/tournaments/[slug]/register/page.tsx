@@ -22,7 +22,7 @@ export const metadata = {
 export default async function TournamentRegisterPage({ params }: PageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteSlug(rawSlug);
-  const { tournaments, namesBySlug, registeredSlugs, ownedSlugs, accountEmail, accountName, isAdmin } =
+  const { tournaments, namesBySlug, registeredSlugs, ownedSlugs, accountEmail, accountName } =
     await loadPublicTournamentView();
   const tournament = tournaments.find((item) => item.slug === slug);
 
@@ -94,7 +94,6 @@ export default async function TournamentRegisterPage({ params }: PageProps) {
               cancelRegistrationRefusal(tournament.status) === null
             }
             closedLabel={closedLabel}
-            showScoreboard={isAdmin}
           />
         </div>
       ) : (
@@ -104,7 +103,6 @@ export default async function TournamentRegisterPage({ params }: PageProps) {
           startsAt={tournament.startsAt}
           location={tournament.location}
           closedLabel={closedLabel}
-          showScoreboard={isAdmin}
           accountEmail={accountEmail}
           accountName={accountName}
         />

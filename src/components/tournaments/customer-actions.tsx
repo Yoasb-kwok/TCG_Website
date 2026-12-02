@@ -13,7 +13,6 @@ export function TournamentCustomerActions({
   signedUp,
   canCancel = false,
   closedLabel,
-  showScoreboard = false,
   detailsCurrent = false,
   appearance = "compact",
 }: {
@@ -23,7 +22,6 @@ export function TournamentCustomerActions({
   /** Signed-in member owns this signup. Cookie-only signup stays read-only. */
   canCancel?: boolean;
   closedLabel: string | null;
-  showScoreboard?: boolean;
   detailsCurrent?: boolean;
   appearance?: "compact" | "frame";
 }) {
@@ -41,11 +39,6 @@ export function TournamentCustomerActions({
 
   return (
     <div className={frame ? "flex flex-col items-start gap-4" : "flex flex-wrap items-center gap-2"}>
-      {showScoreboard ? (
-        <Link href="/tournaments/live" className={scoreboardClass}>
-          現場計分板
-        </Link>
-      ) : null}
       {joined ? <span className={quietClass}>已報名</span> : null}
       {canCancel ? <CancelRegistrationButton slug={slug} /> : null}
       {!joined && canRegister ? (

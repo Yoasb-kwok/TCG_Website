@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { fallbackTaxonomyGroups, supplementTaxonomyGroups } from "@/lib/taxonomy-fallback";
 import type { TaxonomyKind, TaxonomyOptionDto } from "@/lib/taxonomy-types";
 
 type GroupedTaxonomy = Record<TaxonomyKind, TaxonomyOptionDto[]>;
@@ -33,7 +34,7 @@ const EMPTY: GroupedTaxonomy = {
 const TaxonomyContext = createContext<TaxonomyContextValue | null>(null);
 
 export function TaxonomyProvider({ children }: { children: React.ReactNode }) {
-  const [grouped, setGrouped] = useState<GroupedTaxonomy>(EMPTY);
+  const [grouped, setGrouped] = useState<GroupedTaxonomy>(fallbackTaxonomyGroups);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,11 +53,11 @@ export function TaxonomyProvider({ children }: { children: React.ReactNode }) {
             "讀取標籤失敗。若為資料庫錯誤，請執行 npx prisma migrate deploy && npm run db:seed-taxonomy",
         );
       }
-      setGrouped(data.grouped ?? EMPTY);
+      setGrouped(supplementTaxonomyGroups(data.grouped ?? EMPTY));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "讀取標籤失敗";
       setError(msg);
-      setGrouped(EMPTY);
+      setGrouped(fallbackTaxonomyGroups());
     } finally {
       setLoading(false);
     }

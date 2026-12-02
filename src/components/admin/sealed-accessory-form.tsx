@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTaxonomy } from "@/providers/taxonomy-provider";
 import { filterSealedProductTypeOptions } from "@/lib/product-type-display";
+import { readUploadResponse } from "@/lib/image-upload";
 import {
   FORM_FIELD_INPUT_CLASS,
   SEARCH_BAR_SELECT_CLASS,
@@ -26,10 +27,8 @@ async function uploadImage(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) {
-    throw new Error(data.error ?? "圖片上傳失敗");
-  }
+  const data = await readUploadResponse(res);
+  if ("error" in data) throw new Error(data.error);
   return data.url;
 }
 

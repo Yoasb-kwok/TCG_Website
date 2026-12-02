@@ -79,7 +79,7 @@ export default async function AboutPage() {
       </InfoSection>
 
       <InfoSection title="條款與政策">
-        <p>送貨、退換、付款時限、預購及會員積分，以下列頁面為準。</p>
+        <p>送貨、退換、付款時限及預購，以下列頁面為準。會員積分暫不開放。</p>
         <ul className="list-inside list-disc space-y-2 pl-1">
           {LEGAL_PAGES.map((page) => (
             <li key={page.href}>

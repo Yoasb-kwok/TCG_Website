@@ -22,10 +22,10 @@ export const POS_TABS = [
   { href: "/pos/buyback", label: "收卡", id: "buyback" },
   { href: "/pos/pnl", label: "損益表", id: "pnl" },
   { href: "/pos/orders", label: "交易紀錄", id: "orders" },
-  { href: "/pos/scoreboard", label: "計分板", id: "scoreboard" },
+  { href: "/pos/special-orders", label: "訂貨", id: "special-orders" },
 ] as const;
 
-export type PosTabId = (typeof POS_TABS)[number]["id"];
+export type PosTabId = (typeof POS_TABS)[number]["id"] | "scoreboard";
 
 /** Loyalty and coupon modules stay off the merchant/staff navigation. */
 export const STAFF_NAV_EXCLUDED = ["會員管理", "積分管理", "優惠劵", "優惠券"] as const;

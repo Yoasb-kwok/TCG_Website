@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { SHOW_STORE_ADDRESS, SITE_BRAND, STORE } from "@/lib/constants";
+import { GoogleMapEmbed } from "@/components/info/google-map-embed";
+import { SHOW_STORE_ADDRESS, STORE } from "@/lib/constants";
 import { LEGAL_PAGES } from "@/lib/legal-pages";
 import type { ResolvedSocialLink } from "@/lib/social";
-import { getStoreMapsUrl } from "@/lib/store-maps";
+import type { SiteBrand } from "@/lib/site-brand";
+import { getStoreMapEmbedUrl, getStoreMapsUrl } from "@/lib/store-maps";
 import { cn } from "@/lib/utils";
 
 const columnTitle = "text-[14px] font-medium leading-[1.45] text-white";
@@ -11,9 +13,11 @@ const columnLink =
 
 export function SiteFooter({
   socialLinks,
+  brand,
   inset = false,
 }: {
   socialLinks: ResolvedSocialLink[];
+  brand: SiteBrand;
   /** Rounded card sitting on the cream homepage, matching the Figma frame. */
   inset?: boolean;
 }) {
@@ -27,21 +31,24 @@ export function SiteFooter({
       >
         <div className="flex flex-col gap-8 xl:flex-row xl:gap-12">
           <div className="flex flex-col gap-4 xl:w-[420px]">
-            <p className="text-[28px] font-medium leading-[1.4]">{SITE_BRAND}</p>
+            <p className="text-[28px] font-medium leading-[1.4]">{brand.name}</p>
             <p className="max-w-[380px] text-[13px] leading-[1.6]">
               香港 Pokémon TCG 專門店 · 單卡買賣 · 店賽舉辦
             </p>
             {SHOW_STORE_ADDRESS ? (
-              <p className="text-[13px] leading-[1.6]">
-                <a
-                  href={getStoreMapsUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-trtcg-gold"
-                >
-                  {STORE.address.zh}
-                </a>
-              </p>
+              <div className="flex flex-col gap-3">
+                <p className="text-[13px] leading-[1.6]">
+                  <a
+                    href={getStoreMapsUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-trtcg-gold"
+                  >
+                    {STORE.address.zh}
+                  </a>
+                </p>
+                <GoogleMapEmbed url={getStoreMapEmbedUrl()} compact />
+              </div>
             ) : null}
           </div>
           <div className="flex flex-col gap-3 xl:w-[150px]">
@@ -69,9 +76,6 @@ export function SiteFooter({
             </Link>
             <Link href="/recycle" className={columnLink}>
               單卡回收
-            </Link>
-            <Link href="/tournaments" className={columnLink}>
-              店賽日程
             </Link>
           </div>
           <div className="flex flex-col gap-3 xl:w-[260px]">
@@ -107,7 +111,7 @@ export function SiteFooter({
         </nav>
         <div className="flex flex-col gap-3 text-[13px] leading-[1.6] sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {new Date().getFullYear()} {SITE_BRAND}. All rights reserved.
+            © {new Date().getFullYear()} {brand.name}. All rights reserved.
           </p>
           <Link href="/demo" className="hover:text-trtcg-gold">
             公開示範店

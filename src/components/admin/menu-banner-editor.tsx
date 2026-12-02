@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { readUploadResponse } from "@/lib/image-upload";
 
 export function MenuBannerEditor() {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -39,9 +40,9 @@ export function MenuBannerEditor() {
     form.append("file", file);
     form.append("folder", "banners");
     const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-    const data = (await res.json()) as { url?: string; error?: string };
-    if (!res.ok || !data.url) {
-      setError(data.error ?? "圖片上傳失敗");
+    const data = await readUploadResponse(res);
+    if ("error" in data) {
+      setError(data.error);
       return;
     }
     setImage(data.url);

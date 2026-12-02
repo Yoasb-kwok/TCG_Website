@@ -12,7 +12,6 @@ interface TournamentCardProps {
   playerNames: string[];
   signedUp: boolean;
   canCancel?: boolean;
-  showScoreboard?: boolean;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -29,7 +28,6 @@ export function TournamentCard({
   playerNames,
   signedUp,
   canCancel = false,
-  showScoreboard = false,
 }: TournamentCardProps) {
   const closedLabel = registrationClosedLabel(tournament);
   const isOpen = closedLabel === null;
@@ -81,7 +79,6 @@ export function TournamentCard({
           signedUp={signedUp}
           canCancel={canCancel}
           closedLabel={closedLabel}
-          showScoreboard={showScoreboard}
         />
       </CardFooter>
     </Card>
