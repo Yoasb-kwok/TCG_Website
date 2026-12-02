@@ -47,51 +47,6 @@ export function CategorySearch({
   );
 }
 
-export function SeriesFilterMenu({
-  options,
-  selected,
-  onToggle,
-}: {
-  options: { value: string; label: string }[];
-  selected: string[];
-  onToggle: (value: string) => void;
-}) {
-  const picked = options.filter((option) => selected.includes(option.value));
-  const summary = picked.length > 0 ? picked.map((option) => option.label).join("、") : "系列";
-
-  return (
-    <details className="group relative">
-      <summary
-        aria-label="系列"
-        className="flex h-12 max-w-[220px] min-w-[120px] cursor-pointer list-none items-center truncate rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-left text-[14px] font-bold text-trtcg-header [&::-webkit-details-marker]:hidden"
-      >
-        {summary}
-      </summary>
-      <div
-        role="group"
-        aria-label="系列"
-        className="absolute right-0 z-30 mt-2 max-h-72 w-56 overflow-y-auto rounded-[12px] border border-trtcg-line bg-white p-3 shadow-trtcg-card"
-      >
-          {options.length === 0 ? (
-            <p className="text-[13px] text-trtcg-muted">這個分類沒有系列</p>
-          ) : (
-            options.map((option) => (
-              <label key={option.value} className="flex items-start gap-2 py-1.5 text-[14px] text-trtcg-ink">
-                <input
-                  type="checkbox"
-                  className="mt-1 size-3.5 accent-[#080808]"
-                  checked={selected.includes(option.value)}
-                  onChange={() => onToggle(option.value)}
-                />
-                <span>{option.label}</span>
-              </label>
-            ))
-          )}
-      </div>
-    </details>
-  );
-}
-
 export function CatalogViewToggle({
   value,
   onChange,

@@ -14,6 +14,8 @@ import {
   parseTransferCheckout,
   phaseLabel,
   preorderDepositPreview,
+  productIsOutOfStock,
+  purchasableVariant,
 } from "./storefront-copy";
 
 const payee = {
@@ -119,6 +121,22 @@ test("rejects a mixed cart and a pre-order cart with two variants", () => {
     ok: true,
     kind: "PREORDER",
   });
+});
+
+test("listing is out of stock only when nothing can be added", () => {
+  const priced = { price: 80, stock: 0, isPreorder: false };
+  assert.equal(productIsOutOfStock([priced]), true);
+  assert.equal(purchasableVariant([priced]), null);
+
+  const mixed = [priced, { price: 40, stock: 2, isPreorder: false }];
+  assert.equal(productIsOutOfStock(mixed), false);
+  assert.equal(purchasableVariant(mixed)?.stock, 2);
+
+  const preorderOnly = [{ price: 120, stock: 0, isPreorder: true }];
+  assert.equal(productIsOutOfStock(preorderOnly), false);
+  assert.equal(purchasableVariant(preorderOnly)?.isPreorder, true);
+
+  assert.equal(productIsOutOfStock([{ price: 0, stock: 4, isPreorder: false }]), true);
 });
 
 test("pre-order quantity ignores zero stock and deposit keeps shipping on the balance", () => {

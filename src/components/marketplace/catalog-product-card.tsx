@@ -10,7 +10,7 @@ import { cardCategoryDisplayLabel, catalogTypeLine } from "@/lib/card-category";
 import { formatPrice } from "@/lib/format";
 import { cartDraftFromProduct, purchasableVariant } from "@/lib/phase2/storefront-copy";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
-import type { ProductWithVariants } from "@/lib/types";
+import type { ProductVariant, ProductWithVariants } from "@/lib/types";
 import { useCart } from "@/providers/cart-provider";
 
 function typeLine(
@@ -24,9 +24,35 @@ function typeLine(
   return catalogTypeLine(label, product.cardSet, category);
 }
 
+function CatalogAddButton({
+  product,
+  sellable,
+  className,
+}: {
+  product: ProductWithVariants;
+  sellable: ProductVariant | null;
+  className?: string;
+}) {
+  const { addItem } = useCart();
+
+  return (
+    <FoundationButton
+      type="button"
+      variant={sellable ? "primary" : "disabled"}
+      disabled={!sellable}
+      onClick={() => {
+        if (!sellable) return;
+        addItem(cartDraftFromProduct(product, sellable));
+      }}
+      className={className}
+    >
+      {sellable ? "加入" : "缺貨"}
+    </FoundationButton>
+  );
+}
+
 export function CatalogProductCard({ product }: { product: ProductWithVariants }) {
   const { labelFor } = usePublicTaxonomy();
-  const { addItem } = useCart();
   const priced = product.variants.filter((variant) => variant.price > 0);
   const pool = priced.length > 0 ? priced : product.variants;
   const cheapest = pool.length
@@ -37,11 +63,6 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
   const href = `/products/${product.slug}`;
   const rarity = product.rarity?.trim() ?? "";
   const details = [product.cardNumber, product.pokemonType].filter(Boolean);
-
-  const handleAdd = () => {
-    if (!sellable) return;
-    addItem(cartDraftFromProduct(product, sellable));
-  };
 
   return (
     <article className={`group flex flex-col overflow-hidden rounded-[12px] border border-[rgba(111,89,199,0.66)] bg-[rgba(255,255,255,0.96)] ${homeCardShadow} transition duration-300 hover:-translate-y-1 hover:border-white/60 hover:shadow-[0_0_20px_rgba(255,194,64,0.26),0_0_34px_rgba(89,184,255,0.42),0_24px_40px_rgba(0,0,0,0.34)]`}>
@@ -91,14 +112,7 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
           <p className="text-[24px] font-medium leading-[1.2] text-trtcg-ink">
             {cheapest && cheapest.price > 0 ? formatPrice(cheapest.price) : "未定價"}
           </p>
-          <FoundationButton
-            type="button"
-            variant={sellable ? "primary" : "disabled"}
-            onClick={handleAdd}
-            className="w-[72px] px-0"
-          >
-            加入
-          </FoundationButton>
+          <CatalogAddButton product={product} sellable={sellable} className="w-[72px] px-0" />
         </div>
       </div>
     </article>
@@ -107,7 +121,6 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
 
 export function CatalogProductRow({ product }: { product: ProductWithVariants }) {
   const { labelFor } = usePublicTaxonomy();
-  const { addItem } = useCart();
   const priced = product.variants.filter((variant) => variant.price > 0);
   const pool = priced.length > 0 ? priced : product.variants;
   const cheapest = pool.length
@@ -138,17 +151,7 @@ export function CatalogProductRow({ product }: { product: ProductWithVariants })
       <p className="shrink-0 text-[16px] font-medium text-trtcg-ink">
         {cheapest && cheapest.price > 0 ? formatPrice(cheapest.price) : "未定價"}
       </p>
-      <FoundationButton
-        type="button"
-        variant={sellable ? "primary" : "disabled"}
-        onClick={() => {
-          if (!sellable) return;
-          addItem(cartDraftFromProduct(product, sellable));
-        }}
-        className="w-[72px] shrink-0 px-0"
-      >
-        加入
-      </FoundationButton>
+      <CatalogAddButton product={product} sellable={sellable} className="w-[72px] shrink-0 px-0" />
     </article>
   );
 }
