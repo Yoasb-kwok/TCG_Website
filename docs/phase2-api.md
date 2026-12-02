@@ -1,5 +1,7 @@
 # Phase 2 API / schema contract
 
+POS 訂貨（落訂）和出庫 FIFO 不是這份網店預購合約，見 `docs/pos-special-order-fifo.md`。網店預購仍然是暫時 50% 訂金、按 `depositPaidAt` cut-單、到貨／尾款／沒收。下面的行為不變。
+
 Web Engineer 可以照這份實作商店前台。後端已接上現有 Order、User、ProductVariant、Stripe Checkout 與 Auth.js session。這份 PR **沒有**對 production、preview 或任何線上資料庫執行 migration，也沒有改 Vercel 環境變數。
 
 部署順序：Boss 接受之後，先套用 migration，再部署這份程式。Prisma 會讀取新欄位；欄位未建立時，訂單列表會失敗。

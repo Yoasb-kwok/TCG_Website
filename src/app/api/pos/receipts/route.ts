@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { attachInboundLotBestEffort, deleteReceiptWithLots, inventoryTablesReady } from "@/lib/inventory/store";
 import { createReceipt, deleteReceipt, readLedger } from "@/lib/pos-ledger";
 import { setReceivedStock, undoReceivedStock } from "@/lib/pos-inventory";
+import { isDatabaseConfigured } from "@/lib/prisma";
 
 export async function GET() {
   const ledger = await readLedger();
@@ -41,11 +43,24 @@ export async function POST(request: NextRequest) {
     await undoReceivedStock(variantId, quantity);
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
-  return NextResponse.json({ receipt: result.receipt, stock: stock.stock });
+  const lot = await attachInboundLotBestEffort({
+    variantId,
+    quantity,
+    unitCost: result.receipt.unitCost,
+    source: "RECEIPT",
+    sourceId: result.receipt.id,
+    receivedAt: new Date(result.receipt.createdAt),
+  });
+  return NextResponse.json({ receipt: result.receipt, stock: stock.stock, lot });
 }
 
 export async function DELETE(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? "";
+  if (isDatabaseConfigured() && (await inventoryTablesReady().catch(() => false))) {
+    const result = await deleteReceiptWithLots(id);
+    if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
+    return NextResponse.json({ ok: true });
+  }
   const result = await deleteReceipt(id);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 404 });
   await undoReceivedStock(result.receipt.variantId, result.receipt.quantity);
