@@ -56,5 +56,6 @@ describe("storefront nav parity", () => {
     const posLabels = POS_TABS.map((tab) => tab.label) as string[];
     assert.equal(posIds.includes("scoreboard"), false);
     assert.equal(posLabels.includes("計分板"), false);
+    assert.equal(posLabels.includes("訂貨"), true);
   });
 });

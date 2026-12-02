@@ -19,7 +19,7 @@ export interface ManualSingleInput {
   setCode: string;
   cardNumber?: string;
   rarityTier: string;
-  cardCategory: string;
+  cardCategory?: string;
   pokemonType?: string;
   price: number;
   stock: number;
@@ -49,8 +49,6 @@ export interface ManualSealedInput {
 
 export interface ManualAccessoryInput {
   name: string;
-  type?: string;
-  setCode?: string;
   description?: string;
   price: number;
   stock: number;

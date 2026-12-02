@@ -1,5 +1,6 @@
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { DEFAULT_TAXONOMY_ROWS } from "@/lib/taxonomy-defaults";
+import { LIVE_RARITIES, LIVE_SET_CODES } from "@/lib/taxonomy-product-seed";
 import type { TaxonomyKind, TaxonomyOptionDto } from "@/lib/taxonomy-types";
 
 export interface TaxonomyLabelValue {
@@ -86,9 +87,8 @@ function defaultsFor(kind: TaxonomyKind) {
 }
 
 /**
- * Dropdowns stay usable when TaxonomyOption rows for a kind were never seeded.
- * Code defaults fill an empty kind. Values already on products or the card catalog
- * are added either way. Nothing here writes to the database.
+ * Series and rarity options are the live product seed plus values already on
+ * products. Card type stays empty until Boss provides a list. Nothing here writes.
  */
 export function supplementTaxonomyGroups(
   grouped: Grouped,
@@ -99,20 +99,19 @@ export function supplementTaxonomyGroups(
     next[kind] = [...(grouped[kind] ?? [])];
   });
 
-  if (next.SET_CODE.length === 0) {
-    next.SET_CODE = addMissing(next.SET_CODE, "SET_CODE", defaultsFor("SET_CODE"));
-  }
-  next.SET_CODE = addMissing(next.SET_CODE, "SET_CODE", supplements.setCodes);
+  next.SET_CODE = addMissing(next.SET_CODE, "SET_CODE", [
+    ...LIVE_SET_CODES.map((value, sortIndex) => ({ value, label: value, sortIndex })),
+    ...supplements.setCodes,
+  ]);
+  next.RARITY = addMissing(next.RARITY, "RARITY", [
+    ...LIVE_RARITIES.map((value, sortIndex) => ({ value, label: value, sortIndex })),
+    ...supplements.rarities,
+  ]);
 
-  if (next.RARITY.length === 0) {
-    next.RARITY = addMissing(next.RARITY, "RARITY", defaultsFor("RARITY"));
-  }
-  next.RARITY = addMissing(next.RARITY, "RARITY", supplements.rarities);
-
-  if (next.CARD_CATEGORY.length === 0) {
-    next.CARD_CATEGORY = addMissing(next.CARD_CATEGORY, "CARD_CATEGORY", defaultsFor("CARD_CATEGORY"));
-  }
-  next.CARD_CATEGORY = addMissing(next.CARD_CATEGORY, "CARD_CATEGORY", supplements.categories);
+  next.CARD_CATEGORY = (grouped.CARD_CATEGORY ?? []).filter((row) => row.active !== false);
+  next.CARD_CATEGORY = next.CARD_CATEGORY.filter(
+    (row) => !DEFAULT_TAXONOMY_ROWS.some((item) => item.kind === "CARD_CATEGORY" && item.value === row.value),
+  );
 
   if (next.POKEMON_ATTRIBUTE.length === 0) {
     next.POKEMON_ATTRIBUTE = addMissing(

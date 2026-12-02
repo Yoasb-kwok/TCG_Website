@@ -1,6 +1,5 @@
 import { generateCardNumberRange, replaceCardNumberSuffix, cardNumberLabel } from "@/lib/card-number-format";
 import { PRODUCT_TYPES } from "@/lib/constants";
-import { DEFAULT_TAXONOMY_ROWS } from "@/lib/taxonomy-defaults";
 import {
   supplementTaxonomyGroups,
   type TaxonomySupplements,
@@ -91,19 +90,6 @@ export async function ensureProductTypeTaxonomy() {
 
 export async function ensureDefaultTaxonomy() {
   if (!isDatabaseConfigured()) return;
-  const prisma = getPrisma();
-  const count = await taxonomy(prisma).count();
-  if (count === 0) {
-    await taxonomy(prisma).createMany({
-      data: DEFAULT_TAXONOMY_ROWS.map((row) => ({
-        kind: row.kind,
-        value: row.value,
-        label: row.label,
-        sortIndex: row.sortIndex,
-        parentValue: row.parentValue ?? null,
-      })),
-    });
-  }
   await ensureProductTypeTaxonomy();
 }
 

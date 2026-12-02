@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LIVE_RARITIES, LIVE_SET_CODES } from "./taxonomy-product-seed";
 import { fallbackTaxonomyGroups, supplementTaxonomyGroups } from "./taxonomy-fallback";
 import type { TaxonomyOptionDto } from "./taxonomy-types";
 
@@ -16,38 +17,40 @@ function row(partial: Pick<TaxonomyOptionDto, "kind" | "value" | "label">): Taxo
   };
 }
 
-test("empty taxonomy still offers the code defaults and drink type", () => {
+test("series and rarity follow the live seed and leave card type empty", () => {
   const grouped = fallbackTaxonomyGroups();
-  assert.ok(grouped.SET_CODE.some((option) => option.value === "M3"));
-  assert.ok(grouped.RARITY.some((option) => option.value === "SR"));
-  assert.ok(grouped.CARD_CATEGORY.some((option) => option.value === "POKEMON"));
-  assert.ok(grouped.PRODUCT_TYPE.some((option) => option.value === "FOOD_BEVERAGE" && option.label === "飲品／零食"));
-  assert.equal(grouped.CARD_NUMBER.length, 0);
+  assert.equal(grouped.SET_CODE.length, LIVE_SET_CODES.length);
+  assert.deepEqual(
+    grouped.SET_CODE.map((option) => option.value),
+    [...LIVE_SET_CODES],
+  );
+  assert.deepEqual(
+    grouped.RARITY.map((option) => option.value),
+    [...LIVE_RARITIES],
+  );
+  assert.equal(grouped.CARD_CATEGORY.length, 0);
+  assert.equal(grouped.SET_CODE.some((option) => option.value === "M2A" || option.value === "OTHER"), false);
+  assert.equal(grouped.RARITY.some((option) => option.value === "R_SHINY"), false);
+  assert.ok(grouped.PRODUCT_TYPE.some((option) => option.value === "FOOD_BEVERAGE"));
 });
 
-test("catalog codes fill a kind that already has other rows", () => {
-  const empty = fallbackTaxonomyGroups();
-  const grouped = supplementTaxonomyGroups(
-    {
-      ...empty,
-      SET_CODE: [row({ kind: "SET_CODE", value: "M3", label: "M3" })],
-      PRODUCT_TYPE: [row({ kind: "PRODUCT_TYPE", value: "SINGLE", label: "單卡" })],
-    },
-    {
-      setCodes: [{ value: "SV9F", label: "SV9F" }],
-      rarities: [],
-      categories: [],
-      attributes: [],
-      productTypes: [{ value: "ACCESSORY", label: "配件" }],
-      cardNumbers: [{ parent: "SV9F", value: "033/100" }],
-    },
-  );
-  assert.ok(grouped.SET_CODE.some((option) => option.value === "SV9F"));
-  assert.equal(grouped.SET_CODE.filter((option) => option.value === "M3").length, 1);
-  assert.ok(grouped.PRODUCT_TYPE.some((option) => option.value === "ACCESSORY"));
-  assert.ok(grouped.PRODUCT_TYPE.some((option) => option.value === "FOOD_BEVERAGE"));
-  assert.deepEqual(
-    grouped.CARD_NUMBER.map((option) => [option.parentValue, option.value]),
-    [["SV9F", "033/100"]],
+test("product values are added and invented card types are dropped", () => {
+  const grouped = supplementTaxonomyGroups(fallbackTaxonomyGroups(), {
+    setCodes: [{ value: "SV9F", label: "SV9F" }, { value: "CUSTOM1", label: "CUSTOM1" }],
+    rarities: [{ value: "SR", label: "SR" }],
+    categories: [{ value: "POKEMON", label: "寶可夢" }],
+    attributes: [],
+    productTypes: [],
+    cardNumbers: [],
+  });
+  assert.ok(grouped.SET_CODE.some((option) => option.value === "CUSTOM1"));
+  assert.equal(grouped.SET_CODE.filter((option) => option.value === "SV9F").length, 1);
+  assert.equal(grouped.CARD_CATEGORY.length, 0);
+  assert.equal(
+    supplementTaxonomyGroups({
+      ...fallbackTaxonomyGroups(),
+      CARD_CATEGORY: [row({ kind: "CARD_CATEGORY", value: "POKEMON", label: "寶可夢" })],
+    }).CARD_CATEGORY.length,
+    0,
   );
 });

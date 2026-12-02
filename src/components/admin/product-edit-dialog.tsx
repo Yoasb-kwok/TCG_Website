@@ -83,7 +83,6 @@ export function ProductEditDialog({
   const [isFoil, setIsFoil] = useState(false);
   const [isPreorder, setIsPreorder] = useState(false);
   const [designatedSale, setDesignatedSale] = useState(false);
-  const [needsRecycle, setNeedsRecycle] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -92,7 +91,6 @@ export function ProductEditDialog({
   const sealedTypeOptions = filterSealedProductTypeOptions(grouped.PRODUCT_TYPE);
   const setOptions = withCurrentOption(optionsFor("SET_CODE"), setCode);
   const rarityOptions = withCurrentOption(optionsFor("RARITY"), rarityTier);
-  const categoryOptions = withCurrentOption(optionsFor("CARD_CATEGORY"), cardCategory);
   const attributeOptions = withCurrentOption(optionsFor("POKEMON_ATTRIBUTE"), pokemonType);
   const accessoryTypeOptions = withCurrentOption(
     [
@@ -127,13 +125,6 @@ export function ProductEditDialog({
     setIsFoil(v?.isFoil ?? false);
     setIsPreorder(Boolean(v?.isPreorder));
     setDesignatedSale(Boolean(v?.designatedSale));
-    setNeedsRecycle(false);
-    void fetch(`/api/admin/products/${product.id}/recycle-flag`)
-      .then((res) => res.json())
-      .then((data: { needsRecycle?: boolean }) => {
-        if (typeof data.needsRecycle === "boolean") setNeedsRecycle(data.needsRecycle);
-      })
-      .catch(() => undefined);
     setImagePreview(product.images[0]?.url ?? null);
     setImageFile(null);
     setError(null);
@@ -186,8 +177,8 @@ export function ProductEditDialog({
       let body: Record<string, unknown>;
 
       if (isSingleProductType(product.type)) {
-        if (!setCode || !rarityTier || !cardCategory) {
-          setError("請填寫系列、稀有度與類型");
+        if (!setCode || !rarityTier) {
+          setError("請填寫系列與稀有度");
           setLoading(false);
           return;
         }
@@ -196,7 +187,7 @@ export function ProductEditDialog({
           setCode,
           cardNumber: cardNumber.trim() || undefined,
           rarityTier,
-          cardCategory,
+          ...(cardCategory ? { cardCategory } : {}),
           pokemonType: pokemonType || undefined,
           isFoil,
         };
@@ -220,8 +211,11 @@ export function ProductEditDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; needsBuybackPersisted?: boolean };
       if (!res.ok) throw new Error(data.error ?? "更新失敗");
+      if (data.needsBuybackPersisted === false) {
+        throw new Error("其他欄位已儲存。是否需回收要等 ProductVariant.needsBuyback 欄位（#66）套用後才寫得入，這次沒有改到回收價或希望回收數量。");
+      }
 
       const flags = await fetch(`/api/admin/variants/${v.id}`, {
         method: "PATCH",
@@ -230,14 +224,6 @@ export function ProductEditDialog({
       });
       const flagData = (await flags.json()) as { error?: string };
       if (!flags.ok) throw new Error(flagData.error ?? "未能更新預購或特價旗標");
-
-      const recycle = await fetch(`/api/admin/products/${product.id}/recycle-flag`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ needsRecycle }),
-      });
-      const recycleData = (await recycle.json()) as { error?: string };
-      if (!recycle.ok) throw new Error(recycleData.error ?? "未能儲存是否需回收");
 
       onOpenChange(false);
       onSaved();
@@ -344,19 +330,16 @@ export function ProductEditDialog({
                   </select>
                 </div>
                 <div>
-                  <Label>類型 *</Label>
+                  <Label>類型</Label>
                   <select
-                    value={cardCategory}
-                    onChange={(e) => setCardCategory(e.target.value)}
+                    value=""
+                    aria-label="類型"
+                    disabled
                     className={cn("mt-1 w-full", SEARCH_BAR_SELECT_CLASS)}
                   >
                     <option value="">請選擇</option>
-                    {categoryOptions.map((c) => (
-                      <option key={c.id} value={c.value}>
-                        {c.label}
-                      </option>
-                    ))}
                   </select>
+                  <p className="mt-1 text-xs text-muted-foreground">類型清單尚未由店主提供，這裡先留空。</p>
                 </div>
               </div>
               {showAttribute && (
@@ -448,7 +431,7 @@ export function ProductEditDialog({
             指定特價（不計積分）
           </label>
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" checked={needsRecycle} onChange={(e) => setNeedsRecycle(e.target.checked)} />
+            <input type="checkbox" checked={needsBuyback} onChange={(e) => setNeedsBuyback(e.target.checked)} />
             是否需回收
           </label>
           <p className="text-xs text-muted-foreground">這兩個旗標寫入規格，不會改動目錄匯入或示範商品。</p>
