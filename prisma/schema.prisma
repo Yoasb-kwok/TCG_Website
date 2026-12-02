@@ -134,6 +134,8 @@ model User {
   orders        Order[]
   pointsLedger  PointsLedgerEntry[]
   registrations TournamentRegistration[]
+  /** POS 訂貨（落訂）。不是網店 Order，也不是預購。 */
+  specialOrders PosSpecialOrder[]
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
 
@@ -284,7 +286,11 @@ model ProductVariant {
   designatedSale Boolean @default(false)
   /** 預購商品。訂金暫時為售價的 50%。 */
   isPreorder     Boolean @default(false)
-  orderItems OrderItem[]
+  orderItems        OrderItem[]
+  /** POS 落訂單的貨品行。刪除規格時保留落訂單，只把 variantId 清空。 */
+  specialOrderItems PosSpecialOrderItem[]
+  /** 入庫批次。出庫 FIFO 由最舊的 receivedAt 開始扣。 */
+  inventoryLots     InventoryLot[]
 
   @@index([productId])
   @@index([stock])
@@ -483,6 +489,38 @@ enum PosExpenseCategory {
   OTHER
 }
 
+/**
+ * POS 訂貨（落訂）狀態。與網店 PreorderPhase 無關。
+ * 沒有預設訂金比率，也沒有到貨 14 日／沒收 30 日。
+ */
+enum PosSpecialOrderStatus {
+  OPEN
+  DEPOSIT_HELD
+  READY
+  SETTLED
+  CANCELLED
+}
+
+enum PosSpecialOrderPaymentPurpose {
+  DEPOSIT
+  BALANCE
+}
+
+/** 入庫批次來源。成本只在來源本身已有成本時寫入。 */
+enum InventoryLotSource {
+  RECEIPT
+  BUYBACK
+  ADJUSTMENT
+  OPENING
+}
+
+/** 出庫或核銷原因。網店結帳不寫這張表。 */
+enum InventoryMoveReason {
+  POS_SALE
+  SPECIAL_ORDER
+  ADJUSTMENT
+}
+
 /** 收銀單。寫入資料庫，因為 Vercel 檔案系統不能持久保存 data/pos-ledger.json。 */
 model PosSale {
   id            String           @id
@@ -566,6 +604,121 @@ model PosBuyback {
   @@index([voided, createdAt])
   @@index([variantId])
   @@index([catalogCardId])
+}
+
+/**
+ * POS 訂貨（落訂）。客人向門市落訂並付訂金，不是網店預購 Order。
+ * depositRate 空值代表職員當下寫了金額，店方沒有設定比率。
+ * 建立、收訂金、標記可取都不會改 ProductVariant.stock。
+ */
+model PosSpecialOrder {
+  id               String               @id @default(uuid())
+  status           PosSpecialOrderStatus @default(OPEN)
+  userId           String?
+  user             User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName     String
+  customerPhone    String               @default("")
+  pokemonId        String               @default("")
+  email            String               @default("")
+  note             String               @default("")
+  merchandiseHkd   Float
+  /** 這張單使用的訂金比率。職員只填金額時為空，不是 0，也不是網店的 50%。 */
+  depositRate      Float?
+  depositHkd       Float
+  balanceHkd       Float
+  depositPaidHkd   Float                @default(0)
+  balancePaidHkd   Float                @default(0)
+  /** 取消時職員申報的退訂金額。空值代表尚未取消。API 不決定沒收或全退。 */
+  depositRefundHkd Float?
+  depositMethod    PosPaymentMethod?
+  balanceMethod    PosPaymentMethod?
+  depositPaidAt    DateTime?
+  readyAt          DateTime?
+  settledAt        DateTime?
+  cancelledAt      DateTime?
+  /** 結清時職員有否要求扣現貨。預設否。 */
+  allocateStock    Boolean              @default(false)
+  items            PosSpecialOrderItem[]
+  payments         PosSpecialOrderPayment[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([customerPhone])
+}
+
+model PosSpecialOrderItem {
+  id        String          @id @default(uuid())
+  orderId   String
+  order     PosSpecialOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  name      String
+  sku       String?
+  quantity  Int
+  unitPrice Float
+  sortIndex Int             @default(0)
+
+  @@index([orderId, sortIndex])
+  @@index([variantId])
+}
+
+/** 落訂收款只記帳。不建立 Stripe Session，也不寫入 OrderPayment。 */
+model PosSpecialOrderPayment {
+  id        String                         @id @default(uuid())
+  orderId   String
+  order     PosSpecialOrder                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  purpose   PosSpecialOrderPaymentPurpose
+  method    PosPaymentMethod
+  amount    Float
+  note      String                         @default("")
+  createdAt DateTime                       @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+/**
+ * 入庫批次。remaining 是尚未出庫的數量。
+ * unitCost 只複用進貨成本或收卡收購價；沒有就留空。不是售價、會員價或批發價。
+ */
+model InventoryLot {
+  id          String              @id @default(uuid())
+  variantId   String
+  variant     ProductVariant      @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  receivedAt  DateTime
+  quantity    Int
+  remaining   Int
+  unitCost    Float?
+  source      InventoryLotSource
+  /** PosReceipt.id 或 PosBuyback.id。不是外鍵，避免未遷移時互相卡住。 */
+  sourceId    String?
+  note        String              @default("")
+  allocations InventoryAllocation[]
+  createdAt   DateTime            @default(now())
+
+  @@index([variantId, receivedAt, id])
+  @@index([variantId, remaining])
+  @@index([source, sourceId])
+}
+
+/** 從一個批次扣出的數量。核銷差額與真正出庫都寫在這裡。 */
+model InventoryAllocation {
+  id             String              @id @default(uuid())
+  lotId          String
+  lot            InventoryLot        @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  quantity       Int
+  reason         InventoryMoveReason
+  /** 現有收銀單 id。不是外鍵。 */
+  posSaleId      String?
+  /** 落訂單 id。不是外鍵，取消或結清都不會連帶刪掉出庫紀錄。 */
+  specialOrderId String?
+  note           String              @default("")
+  createdAt      DateTime            @default(now())
+
+  @@index([lotId])
+  @@index([posSaleId])
+  @@index([specialOrderId])
 }
 
 /**

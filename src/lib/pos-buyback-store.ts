@@ -11,6 +11,12 @@ import {
   type BuybackDraftInput,
 } from "@/lib/pos-buyback";
 import { createExpense, deleteExpense, readLedger, rememberBuyback, voidFileBuyback } from "@/lib/pos-ledger";
+import {
+  assertBuybackLotIntact,
+  deleteBuybackLot,
+  InventoryAbort,
+  inventoryTablesReady,
+} from "@/lib/inventory/store";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import { slugifyProduct } from "@/lib/product-slug";
 import type { Buyback } from "@/lib/pos-shared";
@@ -401,7 +407,9 @@ export async function commitBuyback(input: BuybackDraftInput): Promise<BuybackRe
   }
 }
 
-export async function voidBuyback(id: string): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
+export async function voidBuyback(
+  id: string,
+): Promise<{ ok: true } | { ok: false; error: string; status: number; code?: string }> {
   const buybackId = id.trim();
   if (!buybackId) return { ok: false, error: "找不到這筆收卡", status: 400 };
   if (!isDatabaseConfigured()) {
@@ -418,7 +426,13 @@ export async function voidBuyback(id: string): Promise<{ ok: true } | { ok: fals
     const row = await prisma.posBuyback.findUnique({ where: { id: buybackId } });
     if (!row) return { ok: false, error: "找不到這筆收卡", status: 404 };
     if (row.voided) return { ok: false, error: "這筆收卡已經撤銷", status: 400 };
+    const lotsReady = await inventoryTablesReady(prisma);
     await prisma.$transaction(async (tx) => {
+      if (lotsReady) {
+        const blocked = await assertBuybackLotIntact(tx, buybackId);
+        if (blocked) throw new InventoryAbort(blocked);
+        await deleteBuybackLot(tx, buybackId);
+      }
       await tx.posBuyback.update({ where: { id: buybackId }, data: { voided: true } });
       if (row.expenseId) await tx.posExpense.deleteMany({ where: { id: row.expenseId } });
       if (row.variantId) {
@@ -433,6 +447,9 @@ export async function voidBuyback(id: string): Promise<{ ok: true } | { ok: fals
     });
     return { ok: true };
   } catch (error) {
+    if (error instanceof InventoryAbort) {
+      return { ok: false, error: error.result.error, status: error.result.status, code: error.result.code };
+    }
     if (missingTable(error)) {
       return { ok: false, error: "收卡資料表未就緒，請先執行 npm run db:migrate", status: 503 };
     }
