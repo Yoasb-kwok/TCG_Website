@@ -15,8 +15,8 @@
    instead of stretching into the old wide landscape blocks. */
 .shelf {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: 0.4rem;
 }
 
 .art {

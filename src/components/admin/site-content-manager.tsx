@@ -4,11 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Plus, Trash2, Upload } from "lucide-react";
+import { BrandEditor } from "@/components/admin/brand-editor";
 import { HomeServicesEditor } from "@/components/admin/home-services-editor";
 import { MapVideoEditor } from "@/components/admin/map-video-editor";
 import { MenuBannerEditor } from "@/components/admin/menu-banner-editor";
 import { RecycleListingsEditor } from "@/components/admin/recycle-listings-editor";
 import { BUILTIN_HERO_ARTWORK, heroUsesBuiltinArtwork } from "@/lib/home-hero";
+import { readUploadResponse } from "@/lib/image-upload";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -55,7 +57,7 @@ async function parseJsonResponse<T = Record<string, unknown>>(res: Response): Pr
 }
 
 export function SiteContentManager() {
-  const [activeTab, setActiveTab] = useState<"home" | "menu" | "featured" | "services" | "recycle" | "about">("home");
+  const [activeTab, setActiveTab] = useState<"brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about">("brand");
   const [banners, setBanners] = useState<BannerFormItem[]>([]);
   const [featuredProductIds, setFeaturedProductIds] = useState<string[]>([]);
   const [popularProducts, setPopularProducts] = useState<{ id: string; name: string; purchaseCount: number }[]>([]);
@@ -156,9 +158,9 @@ export function SiteContentManager() {
     fd.append("file", file);
     fd.append("folder", "banners");
     const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = await parseJsonResponse<{ error?: string; url?: string }>(res);
-    if (!res.ok) throw new Error(data.error ?? "上傳失敗");
-    setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: data.url ?? "" } : item)));
+    const data = await readUploadResponse(res);
+    if ("error" in data) throw new Error(data.error);
+    setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: data.url } : item)));
   };
 
   const saveHome = async () => {
@@ -232,6 +234,7 @@ export function SiteContentManager() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2 border-b border-border">
           {[
+            ["brand", "品牌"],
             ["home", "首頁 Banner"],
             ["menu", "商品選單"],
             ["featured", "熱門商品"],
@@ -242,7 +245,9 @@ export function SiteContentManager() {
             <button
               key={key}
               type="button"
-              onClick={() => setActiveTab(key as "home" | "menu" | "featured" | "services" | "recycle" | "about")}
+              onClick={() =>
+                setActiveTab(key as "brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about")
+              }
               className={cn(
                 "border-b-2 px-4 py-2 text-sm transition",
                 activeTab === key
@@ -286,12 +291,14 @@ export function SiteContentManager() {
       {error && <p className="rounded-md border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
       {message && <p className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">{message}</p>}
 
+      {activeTab === "brand" && <BrandEditor />}
+
       {activeTab === "menu" && <MenuBannerEditor />}
 
       {activeTab === "home" && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            左右切換時，標題、副標題與右側圖片會一起更換。Scarlet & Violet 151 若仍用預設系列圖，右側會顯示店內卡圖組合；上傳或貼上圖片後改為顯示該圖。
+            首頁是橫向 Banner。左右切換時，標題、副標題與橫幅圖片會一起更換。Scarlet & Violet 151 若仍用預設系列圖，橫幅會顯示店內卡圖；上傳或貼上圖片後改為鋪滿該圖。
           </p>
           {banners.map((banner, index) => (
             <div key={`${banner.id || "new"}-${index}`} className="rounded-lg border border-border p-4">
@@ -312,7 +319,7 @@ export function SiteContentManager() {
                 <Input
                   value={banner.image === BUILTIN_HERO_ARTWORK ? "" : banner.image}
                   onValueChange={(v) => setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: v } : item)))}
-                  placeholder="右側圖片網址，留空可按下方改回預設卡圖"
+                  placeholder="橫幅圖片網址，留空可按下方改回預設卡圖"
                   className="md:col-span-2"
                 />
                 <div className="md:col-span-2 flex flex-wrap items-center gap-3">
@@ -360,7 +367,7 @@ export function SiteContentManager() {
                   </div>
                 )}
                 {heroUsesBuiltinArtwork(banner) && (
-                  <p className="text-sm text-muted-foreground md:col-span-2">右側顯示預設 151 卡圖組合。</p>
+                  <p className="text-sm text-muted-foreground md:col-span-2">橫幅顯示預設 151 卡圖組合。</p>
                 )}
                 <Button
                   type="button"
@@ -370,7 +377,7 @@ export function SiteContentManager() {
                     setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: BUILTIN_HERO_ARTWORK } : item)))
                   }
                 >
-                  右側改回預設 151 卡圖
+                  橫幅改回預設 151 卡圖
                 </Button>
               </div>
             </div>

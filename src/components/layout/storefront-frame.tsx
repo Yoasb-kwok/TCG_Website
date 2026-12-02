@@ -7,6 +7,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { isDemoShellPath } from "@/lib/demo-paths";
 import type { ResolvedSocialLink } from "@/lib/social";
+import type { SiteBrand } from "@/lib/site-brand";
 import { cn } from "@/lib/utils";
 
 function WhatsAppButton({ href }: { href: string }) {
@@ -27,10 +28,12 @@ export function StorefrontFrame({
   children,
   whatsappHref,
   socialLinks,
+  brand,
 }: {
   children: React.ReactNode;
   whatsappHref: string | null;
   socialLinks: ResolvedSocialLink[];
+  brand: SiteBrand;
 }) {
   const pathname = usePathname();
   const locked = pathname === "/tournaments/live" || pathname.startsWith("/pos");
@@ -55,7 +58,7 @@ export function StorefrontFrame({
       )}
     >
       {surface ? <StorefrontWallpaper /> : null}
-      <SiteHeader socialLinks={socialLinks} />
+      <SiteHeader socialLinks={socialLinks} brand={brand} />
       <main className={cn("relative z-[1]", pathname === "/cart" ? "shrink-0" : "flex-1")}>{children}</main>
       <div
         className={cn(
@@ -66,7 +69,7 @@ export function StorefrontFrame({
           surface && pathname !== "/" && !catalogPath && pathname !== "/cart" && "pb-12",
         )}
       >
-        <SiteFooter socialLinks={socialLinks} inset={surface} />
+        <SiteFooter socialLinks={socialLinks} brand={brand} inset={surface} />
       </div>
       {whatsappHref ? <WhatsAppButton href={whatsappHref} /> : null}
     </div>

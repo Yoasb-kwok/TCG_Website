@@ -154,6 +154,8 @@ export async function PATCH(
       }
       const product = await updateManualAccessory(id, variantId, {
         name: body.name.trim(),
+        type: body.type,
+        setCode: body.setCode,
         description: body.description,
         price: body.price,
         stock: body.stock,

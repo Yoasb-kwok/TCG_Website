@@ -49,6 +49,8 @@ export interface ManualSealedInput {
 
 export interface ManualAccessoryInput {
   name: string;
+  type?: string;
+  setCode?: string;
   description?: string;
   price: number;
   stock: number;

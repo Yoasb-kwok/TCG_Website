@@ -48,14 +48,16 @@ export const CONDITIONS = [
   "Damaged",
 ] as const;
 
+/** Newest merchandise and pre-orders, not sealed boxes only. */
+export const LATEST_LISTING_HREF = "/products?listing=latest";
+
 export const NAV_ITEMS: {
   label: string;
   href: string;
   hasMegaMenu?: boolean;
 }[] = [
   { label: "商品", href: "/products", hasMegaMenu: true },
-  { label: "最新預訂", href: "/products?type=SEALED_BOX" },
-  { label: "店賽", href: "/tournaments" },
+  { label: "最新預訂", href: LATEST_LISTING_HREF },
   { label: "關於我們", href: "/about" },
   { label: "送貨方式", href: "/shipping" },
   { label: "付款方式", href: "/payment" },

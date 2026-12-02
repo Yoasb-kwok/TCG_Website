@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import styles from "@/components/pos/pos-sell.module.css";
-import { NAV_ITEMS } from "@/lib/constants";
+import { BrandMark } from "@/components/layout/brand-mark";
+import { NAV_ITEMS, SITE_BRAND } from "@/lib/constants";
+import type { SiteBrand } from "@/lib/site-brand";
 import { demoPosPath } from "@/lib/demo-paths";
 import { DEMO_SHOP } from "@/lib/demo-shop";
 import { POS_TABS, type PosTabId } from "@/lib/staff-nav";
@@ -27,6 +30,21 @@ export function PosShell({
 }) {
   const { data: session } = useSession();
   const email = demo ? "示範收銀" : (session?.user?.email ?? "admin@trtcg.hk");
+  const [brand, setBrand] = useState<SiteBrand>({ name: SITE_BRAND, logoUrl: "" });
+
+  useEffect(() => {
+    if (demo) return;
+    let cancelled = false;
+    void fetch("/api/site-brand")
+      .then((res) => res.json())
+      .then((data: { brand?: SiteBrand }) => {
+        if (!cancelled && data.brand?.name) setBrand(data.brand);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [demo]);
 
   return (
     <div
@@ -40,10 +58,11 @@ export function PosShell({
       <div className="pos-wallpaper" aria-hidden />
       <header className="relative z-10 flex min-h-[96px] shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-[#090909] px-4 py-4 lg:px-16">
         <div className="flex items-center gap-3 text-white">
-          <span className="flex size-12 items-center justify-center rounded-full bg-[#c89c45] text-[13px] font-bold text-[#090909]">
-            TCG
-          </span>
-          <span className="text-[22px] font-bold tracking-tight">{demo ? DEMO_SHOP.name : "TCGHK POS"}</span>
+          {demo ? (
+            <span className="text-[22px] font-bold tracking-tight">{DEMO_SHOP.name}</span>
+          ) : (
+            <BrandMark name={brand.name} logoUrl={brand.logoUrl} size="pos" />
+          )}
         </div>
         <nav className={cn("flex flex-wrap items-center gap-2", sell && styles.tabs)} aria-label="收銀">
           {POS_TABS.map((item) => {

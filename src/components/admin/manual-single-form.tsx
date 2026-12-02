@@ -10,6 +10,7 @@ import {
   FORM_FIELD_INPUT_CLASS,
   SEARCH_BAR_SELECT_CLASS,
 } from "@/lib/search-bar-styles";
+import { readUploadResponse } from "@/lib/image-upload";
 import { catalogBuybackPayload } from "@/lib/buyback-catalog";
 import { cn } from "@/lib/utils";
 import { BuybackOfferFields } from "@/components/admin/buyback-offer-fields";
@@ -25,10 +26,8 @@ async function uploadImage(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) {
-    throw new Error(data.error ?? "圖片上傳失敗");
-  }
+  const data = await readUploadResponse(res);
+  if ("error" in data) throw new Error(data.error);
   return data.url;
 }
 

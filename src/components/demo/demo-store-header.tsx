@@ -10,7 +10,6 @@ import { useCart } from "@/providers/cart-provider";
 
 const LINKS = [
   { href: DEMO_STORE_PATH, label: "商品" },
-  { href: `${DEMO_STORE_PATH}/tournaments`, label: "店賽" },
   { href: `${DEMO_STORE_PATH}/about`, label: "關於示範店" },
 ];
 

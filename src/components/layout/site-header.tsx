@@ -20,40 +20,57 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { CartSheet } from "@/components/cart/cart-sheet";
 import { SocialLinks } from "@/components/layout/social-links";
 import { storefrontIconButton } from "@/components/home/home-layout";
+import { BrandMark } from "@/components/layout/brand-mark";
 import { useCart } from "@/providers/cart-provider";
-import { NAV_ITEMS, SITE_BRAND } from "@/lib/constants";
+import { LATEST_LISTING_HREF, NAV_ITEMS } from "@/lib/constants";
+import type { SiteBrand } from "@/lib/site-brand";
 import type { ResolvedSocialLink } from "@/lib/social";
 import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { cn } from "@/lib/utils";
 
-export function SiteHeader({ socialLinks }: { socialLinks: ResolvedSocialLink[] }) {
+export function SiteHeader({
+  socialLinks,
+  brand,
+}: {
+  socialLinks: ResolvedSocialLink[];
+  brand: SiteBrand;
+}) {
   return (
-    <Suspense fallback={<SiteHeaderView socialLinks={socialLinks} preorder={false} />}>
-      <SiteHeaderQuery socialLinks={socialLinks} />
+    <Suspense fallback={<SiteHeaderView socialLinks={socialLinks} brand={brand} latest={false} />}>
+      <SiteHeaderQuery socialLinks={socialLinks} brand={brand} />
     </Suspense>
   );
 }
 
-function SiteHeaderQuery({ socialLinks }: { socialLinks: ResolvedSocialLink[] }) {
+function SiteHeaderQuery({
+  socialLinks,
+  brand,
+}: {
+  socialLinks: ResolvedSocialLink[];
+  brand: SiteBrand;
+}) {
   const searchParams = useSearchParams();
   return (
     <SiteHeaderView
       socialLinks={socialLinks}
-      preorder={searchParams.get("type") === "SEALED_BOX"}
+      brand={brand}
+      latest={searchParams.get("listing") === "latest"}
     />
   );
 }
 
 function SiteHeaderView({
   socialLinks,
-  preorder,
+  brand,
+  latest,
 }: {
   socialLinks: ResolvedSocialLink[];
-  preorder: boolean;
+  brand: SiteBrand;
+  latest: boolean;
 }) {
   const { data: session } = useSession();
   const pathname = usePathname();
-  const preorderCurrent = preorder && pathname === "/products";
+  const latestCurrent = latest && pathname === "/products";
   const { itemCount, isOpen, setIsOpen } = useCart();
   const cartLabel = itemCount > 0 ? `購物車，${itemCount} 件商品` : "購物車";
   const instagram = socialLinks.find((link) => link.id === "instagram") ?? null;
@@ -126,14 +143,11 @@ function SiteHeaderView({
   return (
     <header className="sticky top-0 z-50 bg-trtcg-header text-white">
       <div className="mx-auto flex h-[88px] w-full max-w-[1280px] items-center justify-between gap-6 px-4 sm:px-6 xl:px-0">
-        <Link href="/" className="flex w-[190px] shrink-0 items-center gap-2.5">
-          <span className="flex size-10 items-center justify-center rounded-full bg-trtcg-gold text-[13px] leading-[1.6] text-trtcg-header">
-            TCG
-          </span>
-          <span className="text-[20px] font-medium leading-[1.45] text-white">{SITE_BRAND}</span>
+        <Link href="/" className="flex shrink-0 items-center">
+          <BrandMark name={brand.name} logoUrl={brand.logoUrl} />
         </Link>
 
-        <nav className="hidden min-w-0 flex-1 items-center gap-7 xl:flex" aria-label="商店">
+        <nav className="hidden min-w-0 flex-1 flex-nowrap items-center gap-4 overflow-x-auto xl:flex" aria-label="商店">
           {NAV_ITEMS.map((item) =>
             item.hasMegaMenu ? (
               <div
@@ -145,7 +159,7 @@ function SiteHeaderView({
                 <button
                   ref={productsButtonRef}
                   type="button"
-                  className="inline-flex items-center rounded-md text-[14px] font-medium leading-[1.45] text-white transition hover:text-trtcg-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold"
+                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md text-[14px] font-medium leading-[1.45] text-white transition hover:text-trtcg-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold"
                   aria-expanded={megaOpen}
                   aria-controls="storefront-mega"
                   aria-haspopup="true"
@@ -178,13 +192,13 @@ function SiteHeaderView({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "text-[14px] font-medium leading-[1.45] whitespace-nowrap transition hover:text-trtcg-gold",
-                  preorderCurrent && item.href === "/products?type=SEALED_BOX"
+                  "shrink-0 text-[14px] font-medium leading-[1.45] whitespace-nowrap transition hover:text-trtcg-gold",
+                  latestCurrent && item.href === LATEST_LISTING_HREF
                     ? "text-trtcg-gold"
                     : "text-white",
                 )}
                 aria-current={
-                  preorderCurrent && item.href === "/products?type=SEALED_BOX" ? "page" : undefined
+                  latestCurrent && item.href === LATEST_LISTING_HREF ? "page" : undefined
                 }
                 onMouseEnter={scheduleClose}
                 onClick={() => setMegaOpen(false)}
@@ -271,9 +285,6 @@ function SiteHeaderView({
               <p className="mb-2 truncate py-2 text-sm text-white">
                 {session.user.name ?? session.user.email}
               </p>
-              <Link href="/account/points" className="mb-2 block py-2 text-sm text-white/80 hover:text-white" onClick={closeMenus}>
-                積分
-              </Link>
               <Link href="/account/preorders" className="mb-2 block py-2 text-sm text-white/80 hover:text-white" onClick={closeMenus}>
                 我的預購
               </Link>
@@ -350,12 +361,12 @@ function SiteHeaderView({
                 href={item.href}
                 className={cn(
                   "block py-2 text-sm transition hover:text-trtcg-gold",
-                  preorderCurrent && item.href === "/products?type=SEALED_BOX"
+                  latestCurrent && item.href === LATEST_LISTING_HREF
                     ? "text-trtcg-gold"
                     : "text-white/80",
                 )}
                 aria-current={
-                  preorderCurrent && item.href === "/products?type=SEALED_BOX" ? "page" : undefined
+                  latestCurrent && item.href === LATEST_LISTING_HREF ? "page" : undefined
                 }
                 onClick={closeMenus}
               >

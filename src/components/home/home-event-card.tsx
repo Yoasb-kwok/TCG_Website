@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FoundationButton } from "@/components/foundations/button";
 import { Badge } from "@/components/ui/badge";
 import { CancelRegistrationButton } from "@/components/tournaments/cancel-registration-button";
-import { homeCardShadow, homeQuietLink } from "@/components/home/home-layout";
+import { homeCardShadow } from "@/components/home/home-layout";
 import { formatDate, formatPrice } from "@/lib/format";
 import { registrationClosedLabel } from "@/lib/registration-input";
 import type { TournamentItem } from "@/lib/types";
@@ -21,13 +21,11 @@ export function HomeEventCard({
   playerNames,
   signedUp,
   canCancel = false,
-  showScoreboard = false,
 }: {
   tournament: TournamentItem;
   playerNames: string[];
   signedUp: boolean;
   canCancel?: boolean;
-  showScoreboard?: boolean;
 }) {
   const closedLabel = registrationClosedLabel(tournament);
   const joined = signedUp || canCancel;
@@ -83,11 +81,6 @@ export function HomeEventCard({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {canCancel ? <CancelRegistrationButton slug={tournament.slug} /> : null}
-        {showScoreboard ? (
-          <Link href="/tournaments/live" className={homeQuietLink}>
-            現場計分板
-          </Link>
-        ) : null}
         <FoundationButton
           variant="quiet"
           className="w-[140px]"

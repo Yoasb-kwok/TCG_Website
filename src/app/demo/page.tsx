@@ -1,9 +1,6 @@
-import Link from "next/link";
 import { DemoCatalog } from "@/components/demo/demo-catalog";
-import { demoCtaClass, demoGhostClass, demoPanelClass } from "@/components/demo/demo-look";
-import { DEMO_TOURNAMENTS } from "@/lib/demo-products";
-import { DEMO_SHOP, DEMO_STORE_PATH } from "@/lib/demo-shop";
-import { formatDate, formatPrice } from "@/lib/format";
+import { demoCtaClass } from "@/components/demo/demo-look";
+import { DEMO_SHOP } from "@/lib/demo-shop";
 
 export default function DemoHomePage() {
   return (
@@ -34,46 +31,10 @@ export default function DemoHomePage() {
             <a href="#catalog" className={demoCtaClass}>
               瀏覽商品
             </a>
-            <Link href={`${DEMO_STORE_PATH}/tournaments`} className={demoGhostClass}>
-              店賽
-            </Link>
           </div>
         </div>
       </section>
       <DemoCatalog />
-      <section className="py-12">
-        <div className="mx-auto max-w-7xl px-4 lg:px-6">
-          <div className="mb-5 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.18em] text-cyan-300">店內賽事</p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#0a0a09] sm:text-3xl">店賽</h2>
-            </div>
-            <Link
-              href={`${DEMO_STORE_PATH}/tournaments`}
-              className="text-sm text-[#625f58] hover:text-[#0a0a09]"
-            >
-              全部賽事
-            </Link>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {DEMO_TOURNAMENTS.map((tournament) => (
-              <Link
-                key={tournament.id}
-                href={`${DEMO_STORE_PATH}/tournaments/${tournament.slug}`}
-                className={`${demoPanelClass} block p-5 transition hover:border-cyan-300/40`}
-              >
-                <p className="text-lg font-semibold tracking-tight text-[#0a0a09]">{tournament.title}</p>
-                <p className="mt-2 text-sm text-[#625f58]">
-                  {tournament.location}
-                  <span className="mx-2 text-slate-600">·</span>
-                  {formatDate(tournament.startsAt)}
-                </p>
-                <p className="mt-3 text-sm font-semibold text-cyan-200">報名費 {formatPrice(tournament.entryFee)}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
     </>
   );
 }

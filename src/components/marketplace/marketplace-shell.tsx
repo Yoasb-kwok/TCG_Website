@@ -17,7 +17,7 @@ import { ComingSoonGame } from "@/components/marketplace/coming-soon-game";
 import { FilterPanel } from "@/components/marketplace/filter-panel";
 import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { ProductsLoading } from "@/components/marketplace/products-loading";
-import { CatalogProductCard } from "@/components/marketplace/catalog-product-card";
+import { CatalogProductCard, CatalogProductRow } from "@/components/marketplace/catalog-product-card";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
 import { catalogGame } from "@/lib/games";
@@ -118,13 +118,16 @@ export function MarketplaceShell({
     cardSet: searchParams.get("cardSet"),
     setCodes: searchParams.getAll("setCode"),
   });
-  const preorderListing =
-    searchParams.get("type") === "SEALED_BOX" &&
-    !searchQuery &&
-    !searchParams.get("game") &&
-    !searchParams.get("language") &&
-    !searchParams.get("cardSet") &&
-    searchParams.getAll("setCode").length === 0;
+  const latestListing = searchParams.get("listing") === "latest";
+  const catalogView = searchParams.get("view") === "list" ? "list" : "grid";
+
+  const setCatalogView = (next: "grid" | "list") => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "list") params.set("view", "list");
+    else params.delete("view");
+    const query = params.toString();
+    router.replace(query ? `/products?${query}` : "/products", { scroll: false });
+  };
 
   const submitSearch = (query: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -164,12 +167,15 @@ export function MarketplaceShell({
       ) : null}
       <div className="flex flex-col gap-3">
         <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">
-          {searchQuery ? `搜尋「${searchQuery}」` : game ? game.label : "商品"}
+          {searchQuery ? `搜尋「${searchQuery}」` : latestListing ? "最新預訂" : game ? game.label : "商品"}
         </h1>
-        {game?.secondary && !searchQuery ? (
+        {latestListing && !searchQuery ? (
+          <p className="text-[16px] leading-[1.65] text-trtcg-muted">最新上架及預購商品，不限封盒。</p>
+        ) : null}
+        {game?.secondary && !searchQuery && !latestListing ? (
           <p className="text-[16px] leading-[1.65] text-trtcg-muted">{game.secondary}</p>
         ) : null}
-        {categoryCaption && !preorderListing && !comingSoon && (
+        {categoryCaption && !latestListing && !comingSoon && (
           <p className="text-[16px] leading-[1.65] text-trtcg-muted">分類：{categoryCaption}</p>
         )}
         {shown && !comingSoon && (
@@ -229,6 +235,28 @@ export function MarketplaceShell({
               </SheetContent>
             </Sheet>
             <p className="hidden text-[14px] font-medium leading-[1.45] text-trtcg-ink xl:block">篩選</p>
+            <div className="flex items-center gap-2" role="group" aria-label="目錄版面">
+              {(
+                [
+                  ["grid", "格狀"],
+                  ["list", "卡表"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={catalogView === value}
+                  onClick={() => setCatalogView(value)}
+                  className={
+                    catalogView === value
+                      ? "h-12 rounded-[10px] bg-trtcg-header px-4 text-[14px] font-bold text-white"
+                      : "h-12 rounded-[10px] border border-trtcg-header bg-trtcg-surface px-4 text-[14px] font-bold text-trtcg-header"
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
               <span>排序</span>
               <select
@@ -264,11 +292,19 @@ export function MarketplaceShell({
                 </p>
               ) : (
                 <>
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                    {shown.products.map((product) => (
-                      <CatalogProductCard key={product.id} product={product} />
-                    ))}
-                  </div>
+                  {catalogView === "list" ? (
+                    <div className="flex flex-col gap-2">
+                      {shown.products.map((product) => (
+                        <CatalogProductRow key={product.id} product={product} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                      {shown.products.map((product) => (
+                        <CatalogProductCard key={product.id} product={product} />
+                      ))}
+                    </div>
+                  )}
 
                   {shown.totalPages > 1 && (
                     <div className="mt-8 flex items-center justify-center gap-2">

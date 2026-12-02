@@ -17,7 +17,7 @@ interface PageProps {
 export default async function TournamentDetailPage({ params }: PageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteSlug(rawSlug);
-  const { tournaments, namesBySlug, registeredSlugs, ownedSlugs, isAdmin } =
+  const { tournaments, namesBySlug, registeredSlugs, ownedSlugs } =
     await loadPublicTournamentView();
   const tournament = tournaments.find((item) => item.slug === slug);
 
@@ -95,7 +95,6 @@ export default async function TournamentDetailPage({ params }: PageProps) {
               ownedSlugs.has(tournament.slug) && cancelRegistrationRefusal(tournament.status) === null
             }
             closedLabel={closedLabel}
-            showScoreboard={isAdmin}
             detailsCurrent
             appearance="frame"
           />

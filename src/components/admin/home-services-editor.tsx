@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { readUploadResponse } from "@/lib/image-upload";
 import { DEFAULT_HOME_SERVICES, type HomeServiceCardContent } from "@/lib/home-services";
 
 export function HomeServicesEditor() {
@@ -40,8 +41,8 @@ export function HomeServicesEditor() {
     body.append("file", file);
     body.append("folder", "services");
     const res = await fetch("/api/admin/upload", { method: "POST", body });
-    const data = (await res.json()) as { url?: string; error?: string };
-    if (!res.ok || !data.url) throw new Error(data.error ?? "上傳失敗");
+    const data = await readUploadResponse(res);
+    if ("error" in data) throw new Error(data.error);
     update(id, { imageUrl: data.url });
   };
 

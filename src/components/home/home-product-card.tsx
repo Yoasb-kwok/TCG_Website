@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { FoundationButton } from "@/components/foundations/button";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { formatPrice } from "@/lib/format";
@@ -43,23 +44,18 @@ export function HomeProductCard({ product }: { product: ProductWithVariants }) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-[12px] border border-[rgba(111,89,199,0.66)] bg-[rgba(255,255,255,0.96)] shadow-trtcg-card transition duration-300 hover:-translate-y-1 hover:border-white/60 hover:shadow-[0_0_20px_rgba(255,194,64,0.26),0_0_34px_rgba(89,184,255,0.42),0_24px_40px_rgba(0,0,0,0.34)]">
       <div className="relative flex h-[300px] items-center justify-center overflow-hidden rounded-[10px] border border-[rgba(111,89,199,0.28)] bg-[rgba(230,223,255,0.88)]">
-        {imageUrl ? (
-          <Link
-            href={href}
-            className="relative z-[1] block h-[252px] w-[222px] transition duration-300 group-hover:-rotate-[1.4deg]"
-          >
-            <Image
-              src={imageUrl}
-              alt={product.images[0]?.alt || product.name}
-              width={222}
-              height={252}
-              className="h-[252px] w-[222px] object-contain"
-              unoptimized
-            />
-          </Link>
-        ) : (
-          <div className="text-[13px] text-trtcg-muted">無圖片</div>
-        )}
+        <Link
+          href={href}
+          className="relative z-[1] block h-[252px] w-[222px] transition duration-300 group-hover:-rotate-[1.4deg]"
+        >
+          <SafeProductImage
+            src={imageUrl}
+            alt={product.images[0]?.alt || product.name}
+            width={222}
+            height={252}
+            className="h-[252px] w-[222px] object-contain"
+          />
+        </Link>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-[-40px] left-[-140px] h-[430px] w-[96px] rotate-[18deg] opacity-0 mix-blend-color-dodge transition-all duration-500 group-hover:left-[150px] group-hover:opacity-80"

@@ -1,5 +1,10 @@
 import { generateCardNumberRange, replaceCardNumberSuffix, cardNumberLabel } from "@/lib/card-number-format";
+import { PRODUCT_TYPES } from "@/lib/constants";
 import { DEFAULT_TAXONOMY_ROWS } from "@/lib/taxonomy-defaults";
+import {
+  supplementTaxonomyGroups,
+  type TaxonomySupplements,
+} from "@/lib/taxonomy-fallback";
 import type { TaxonomyKind, TaxonomyOptionDto } from "@/lib/taxonomy-types";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
@@ -125,11 +130,96 @@ export async function listTaxonomyOptions(
   return rows.map(mapRow);
 }
 
+const EMPTY_OBSERVED: TaxonomySupplements = {
+  setCodes: [],
+  rarities: [],
+  categories: [],
+  attributes: [],
+  productTypes: [],
+  cardNumbers: [],
+};
+
+function uniqueLabels(values: Array<string | null | undefined>): { value: string; label: string }[] {
+  const seen = new Set<string>();
+  const items: { value: string; label: string }[] = [];
+  for (const raw of values) {
+    const value = raw?.trim() ?? "";
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    items.push({ value, label: value });
+  }
+  return items;
+}
+
+/**
+ * Read-only. Product rows and the card catalog already carry series, rarity,
+ * category, and collector numbers even when TaxonomyOption was only partially seeded.
+ */
+async function loadObservedTaxonomyValues(): Promise<TaxonomySupplements> {
+  const prisma = getPrisma();
+  const products = await prisma.product.findMany({
+    select: {
+      setCode: true,
+      cardSet: true,
+      rarityTier: true,
+      rarity: true,
+      cardCategory: true,
+      pokemonType: true,
+      type: true,
+    },
+  });
+  let setRows: { code: string; nameZhTw: string | null; nameEn: string | null }[] = [];
+  let cardRows: { collectorNumber: string; set: { code: string } }[] = [];
+  try {
+    setRows = await prisma.catalogSet.findMany({
+      select: { code: true, nameZhTw: true, nameEn: true },
+    });
+  } catch {
+    setRows = [];
+  }
+  try {
+    cardRows = await prisma.catalogCard.findMany({
+      select: { collectorNumber: true, set: { select: { code: true } } },
+      take: 4000,
+    });
+  } catch {
+    cardRows = [];
+  }
+
+  const setCodes = uniqueLabels([
+    ...products.flatMap((product) => [product.setCode, product.cardSet]),
+    ...setRows.flatMap((set) => [set.code, set.nameZhTw, set.nameEn]),
+  ]);
+  const typeLabels = new Map<string, string>(PRODUCT_TYPES.map((type) => [type.value, type.label]));
+  return {
+    setCodes,
+    rarities: uniqueLabels(products.flatMap((product) => [product.rarityTier, product.rarity])),
+    categories: uniqueLabels(products.map((product) => product.cardCategory)),
+    attributes: uniqueLabels(products.map((product) => product.pokemonType)).map((item) => item.value),
+    productTypes: uniqueLabels(products.map((product) => product.type)).map((item) => ({
+      value: item.value,
+      label: typeLabels.get(item.value) ?? item.label,
+    })),
+    cardNumbers: cardRows
+      .map((card) => ({
+        parent: card.set.code.trim(),
+        value: card.collectorNumber.trim(),
+      }))
+      .filter((card) => card.parent && card.value),
+  };
+}
+
 export async function listTaxonomyGrouped(
   activeOnly = false,
 ): Promise<Record<TaxonomyKind, TaxonomyOptionDto[]>> {
-  const all = await listTaxonomyOptions(undefined, undefined, activeOnly);
-  await ensureProductTypeTaxonomy();
+  let rows: TaxonomyOptionDto[] = [];
+  if (isDatabaseConfigured()) {
+    try {
+      rows = await listTaxonomyOptions(undefined, undefined, activeOnly);
+    } catch {
+      rows = [];
+    }
+  }
 
   const grouped = {
     SET_CODE: [] as TaxonomyOptionDto[],
@@ -139,10 +229,19 @@ export async function listTaxonomyGrouped(
     POKEMON_ATTRIBUTE: [] as TaxonomyOptionDto[],
     PRODUCT_TYPE: [] as TaxonomyOptionDto[],
   };
-  for (const row of all) {
+  for (const row of rows) {
     if (grouped[row.kind]) grouped[row.kind].push(row);
   }
-  return grouped;
+
+  let observed = EMPTY_OBSERVED;
+  if (isDatabaseConfigured()) {
+    try {
+      observed = await loadObservedTaxonomyValues();
+    } catch {
+      observed = EMPTY_OBSERVED;
+    }
+  }
+  return supplementTaxonomyGroups(grouped, observed);
 }
 
 export async function getTaxonomySortMaps() {

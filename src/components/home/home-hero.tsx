@@ -21,135 +21,132 @@ const HERO_ATMOSPHERE =
 
 function BuiltinHeroArtwork() {
   return (
-    <>
-      <div className="aspect-[640/530] w-full" />
-      <div
-        className="absolute top-0 left-0 h-[530px] w-[640px] origin-top-left"
-        style={{ transform: "scale(calc(100cqw / 640px))" }}
-      >
-        <Image
-          src="/brand/home/ambient-light.svg"
-          alt=""
-          width={420}
-          height={420}
-          unoptimized
-          preload
-          className="absolute top-[-141px] left-[189px]"
-        />
-        <div className="absolute top-[63.93px] left-[99px] flex h-[371.856px] w-[299.454px] items-center justify-center">
-          <div className="-rotate-12">
-            <Image
-              src="/brand/home/charizard-ex.png"
-              alt=""
-              width={236}
-              height={330}
-              unoptimized
-              preload
-              className="h-[330px] w-[236px] object-contain shadow-trtcg-float"
-            />
-          </div>
+    <div className="absolute inset-0">
+      <Image
+        src="/brand/home/ambient-light.svg"
+        alt=""
+        width={420}
+        height={420}
+        unoptimized
+        preload
+        className="absolute top-[-40px] right-[-20px] w-[280px] opacity-80 sm:w-[360px]"
+      />
+      <div className="absolute top-6 right-[18%] hidden h-[280px] w-[200px] items-center justify-center sm:flex">
+        <div className="-rotate-12">
+          <Image
+            src="/brand/home/charizard-ex.png"
+            alt=""
+            width={168}
+            height={234}
+            unoptimized
+            preload
+            className="h-[210px] w-[150px] object-contain shadow-trtcg-float lg:h-[250px] lg:w-[178px]"
+          />
         </div>
-        <div className="absolute top-[77px] left-[276.7px] flex h-[365.968px] w-[289.719px] items-center justify-center">
-          <div className="rotate-[10deg]">
-            <Image
-              src="/brand/home/umbreon-vmax.png"
-              alt=""
-              width={236}
-              height={330}
-              unoptimized
-              preload
-              className="h-[330px] w-[236px] object-contain shadow-trtcg-float"
-            />
-          </div>
-        </div>
-        <Image
-          src="/brand/home/scarlet-violet-151.png"
-          alt=""
-          width={170}
-          height={100}
-          unoptimized
-          preload
-          className="absolute top-[24px] left-[29px] h-[100px] w-[170px] object-contain"
-        />
       </div>
-    </>
+      <div className="absolute top-10 right-[4%] flex h-[280px] w-[200px] items-center justify-center">
+        <div className="rotate-[8deg]">
+          <Image
+            src="/brand/home/umbreon-vmax.png"
+            alt=""
+            width={168}
+            height={234}
+            unoptimized
+            preload
+            className="h-[210px] w-[150px] object-contain shadow-trtcg-float lg:h-[250px] lg:w-[178px]"
+          />
+        </div>
+      </div>
+      <Image
+        src="/brand/home/scarlet-violet-151.png"
+        alt=""
+        width={140}
+        height={82}
+        unoptimized
+        preload
+        className="absolute top-4 right-[42%] hidden h-[72px] w-[120px] object-contain lg:block"
+      />
+    </div>
   );
 }
 
 export function HomeHero({ banners }: { banners: HomeBannerItem[] }) {
   const slides = banners.length > 0 ? banners : [FALLBACK_SLIDE];
   const [index, setIndex] = useState(0);
+  const [broken, setBroken] = useState<string | null>(null);
   const slide = slides[index % slides.length] ?? slides[0];
+  const builtin = heroUsesBuiltinArtwork(slide);
+  const showPhoto = !builtin && slide.image && broken !== slide.image;
 
   const go = (delta: number) => {
     setIndex((current) => (current + delta + slides.length) % slides.length);
   };
 
   return (
-    <section className="mx-auto flex w-full max-w-[1280px] flex-col items-start gap-10 px-4 py-[56px] sm:px-6 xl:flex-row xl:items-center xl:gap-[64px] xl:px-0">
-      <div className="flex w-full max-w-[576px] shrink-0 flex-col items-start gap-[28px]">
-        {slide.title === "Scarlet & Violet 151" ? (
-          <h1
-            className="text-[84px] font-medium leading-none text-trtcg-ink"
-            style={{ fontFamily: "var(--font-dm), var(--font-sans), sans-serif" }}
-            aria-live="polite"
-          >
-            <span className="block">Scarlet &</span>
-            <span className="block">
-              Violet{" "}
-              <span className="font-normal italic" style={{ fontFamily: "var(--font-playfair), serif" }}>
-                151
-              </span>
-            </span>
-          </h1>
-        ) : (
-          <h1 className="text-[64px] font-medium leading-none text-trtcg-ink" aria-live="polite">
-            {slide.title}
-          </h1>
-        )}
-        <p className="max-w-[540px] text-[16px] leading-[1.65] text-trtcg-muted">{slide.subtitle}</p>
-        <div className="flex gap-[12px]">
-          <FoundationButton
-            type="button"
-            variant="secondary"
-            aria-label="上一張 Banner"
-            onClick={() => go(-1)}
-            className="w-[50px] px-0"
-          >
-            ←
-          </FoundationButton>
-          <FoundationButton
-            type="button"
-            variant="secondary"
-            aria-label="下一張 Banner"
-            onClick={() => go(1)}
-            className="w-[50px] px-0"
-          >
-            →
-          </FoundationButton>
-        </div>
-      </div>
-
+    <section className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 xl:px-0">
       <div
         key={slide.id}
-        className="relative w-full min-w-0 overflow-hidden rounded-[24px] border border-trtcg-badge-border shadow-trtcg-float xl:max-w-[640px] xl:flex-1 [container-type:inline-size]"
+        className="relative min-h-[280px] overflow-hidden rounded-[24px] border border-trtcg-badge-border shadow-trtcg-float sm:min-h-[340px]"
         style={{ backgroundImage: HERO_ATMOSPHERE }}
         aria-label={slide.title}
       >
-        {heroUsesBuiltinArtwork(slide) ? (
-          <BuiltinHeroArtwork />
-        ) : (
-          <div className="relative aspect-[640/530] w-full">
-            <Image
-              src={slide.image}
-              alt=""
-              fill
-              unoptimized
-              sizes="(min-width: 1280px) 640px, 100vw"
-              className="object-contain p-8 sm:p-12"
-            />
+        {builtin ? <BuiltinHeroArtwork /> : null}
+        {showPhoto ? (
+          // Uploads may be a data URL or a host outside next/image remotePatterns.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={slide.image}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            onError={() => setBroken(slide.image)}
+          />
+        ) : null}
+        {!builtin && !showPhoto ? (
+          <p className="absolute inset-0 grid place-items-center text-[14px] text-white/80">圖片未能載入</p>
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" />
+        <div className="relative flex min-h-[280px] max-w-[640px] flex-col items-start justify-center gap-4 p-6 sm:min-h-[340px] sm:p-10">
+          {slide.title === "Scarlet & Violet 151" ? (
+            <h1
+              className="text-[40px] font-medium leading-none text-white sm:text-[56px]"
+              style={{ fontFamily: "var(--font-dm), var(--font-sans), sans-serif" }}
+              aria-live="polite"
+            >
+              <span className="block">Scarlet &</span>
+              <span className="block">
+                Violet{" "}
+                <span className="font-normal italic" style={{ fontFamily: "var(--font-playfair), serif" }}>
+                  151
+                </span>
+              </span>
+            </h1>
+          ) : (
+            <h1 className="text-[36px] font-medium leading-none text-white sm:text-[48px]" aria-live="polite">
+              {slide.title}
+            </h1>
+          )}
+          <p className="max-w-[420px] text-[16px] leading-[1.65] text-white/90">{slide.subtitle}</p>
+          <div className="flex gap-[12px]">
+            <FoundationButton
+              type="button"
+              variant="secondary"
+              aria-label="上一張 Banner"
+              onClick={() => go(-1)}
+              className="w-[50px] px-0"
+            >
+              ←
+            </FoundationButton>
+            <FoundationButton
+              type="button"
+              variant="secondary"
+              aria-label="下一張 Banner"
+              onClick={() => go(1)}
+              className="w-[50px] px-0"
+            >
+              →
+            </FoundationButton>
           </div>
-        )}
+        </div>
       </div>
     </section>
   );
