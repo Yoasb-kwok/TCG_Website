@@ -225,18 +225,26 @@ export function MarketplaceShell({
                   </Button>
                 }
               />
-              <SheetContent side="left" className="w-80 overflow-y-auto border-[#e7e1d6] bg-[#f7f5ef] text-[#0a0a09]">
-                <SheetHeader>
-                  <SheetTitle>篩選</SheetTitle>
+              <SheetContent
+                side="left"
+                fillViewport
+                closeClassName="text-trtcg-ink hover:bg-trtcg-paper"
+                className="gap-0 border-0 bg-trtcg-surface text-trtcg-ink shadow-none"
+              >
+                <SheetHeader className="shrink-0 bg-trtcg-surface pr-14">
+                  <SheetTitle className="text-trtcg-ink">篩選</SheetTitle>
                 </SheetHeader>
-                {filterSource && (
-                  <FilterPanel
-                    filters={activeFilters}
-                    onChange={changeFilters}
-                    availableFilters={filterSource.filters}
-                    idPrefix="sheet"
-                  />
-                )}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-trtcg-surface">
+                  {filterSource && (
+                    <FilterPanel
+                      filters={activeFilters}
+                      onChange={changeFilters}
+                      availableFilters={filterSource.filters}
+                      idPrefix="sheet"
+                      className="min-h-full w-full max-w-none rounded-none bg-trtcg-surface xl:w-full"
+                    />
+                  )}
+                </div>
               </SheetContent>
             </Sheet>
             <div className="ml-auto hidden items-center gap-2 xl:flex">
