@@ -1,4 +1,5 @@
 import { MembershipTierFields } from "@/components/admin/membership-tier-fields";
+import { cardCategoryChoices } from "@/lib/card-category";
 import { fallbackTaxonomyGroups } from "@/lib/taxonomy-fallback";
 
 export const metadata = { title: "示範欄位" };
@@ -34,11 +35,35 @@ export default function DemoFieldsPage() {
           </select>
         </label>
         <label className="block text-sm">
-          類型
-          <select className={selectClass} defaultValue="" aria-label="類型" disabled>
-            <option value="">請選擇</option>
+          卡種
+          <select className={selectClass} defaultValue="" size={4} aria-label="卡種">
+            {cardCategoryChoices().map((option) => (
+              <option key={option.value || "unset"} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
-          <span className="mt-1 block text-xs text-[#706c68]">類型清單尚未由店主提供，這裡先留空。</span>
+          <span className="mt-1 block text-xs text-[#706c68]">未設定時，網店不會顯示卡種。</span>
+        </label>
+        <label className="block text-sm">
+          卡種（已選道具）
+          <select className={selectClass} defaultValue="道具" aria-label="卡種已選道具">
+            {cardCategoryChoices().map((option) => (
+              <option key={`set-${option.value || "unset"}`} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          卡種（已選場地）
+          <select className={selectClass} defaultValue="場地" aria-label="卡種已選場地">
+            {cardCategoryChoices().map((option) => (
+              <option key={`stadium-${option.value || "unset"}`} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" />

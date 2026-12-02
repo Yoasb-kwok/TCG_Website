@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter } from "lucide-react";
-import { FoundationButton } from "@/components/foundations/button";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -18,9 +17,16 @@ import { FilterPanel } from "@/components/marketplace/filter-panel";
 import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { ProductsLoading } from "@/components/marketplace/products-loading";
 import { CatalogProductCard, CatalogProductRow } from "@/components/marketplace/catalog-product-card";
+import {
+  CatalogViewToggle,
+  CategorySearch,
+  SeriesFilterMenu,
+} from "@/components/marketplace/catalog-toolbar";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
 import { catalogGame } from "@/lib/games";
+import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
+import { buildStorefrontFilterOptions, selectStorefrontSetCode } from "@/lib/storefront-filters";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
 import {
   STOREFRONT_SORT_OPTIONS,
@@ -110,6 +116,7 @@ export function MarketplaceShell({
     }
   };
 
+  const { grouped } = usePublicTaxonomy();
   const searchQuery = searchParams.get("search")?.trim() ?? "";
   const filterSource = shown ?? result.data;
   const categoryCaption = describeProductCategoryQuery({
@@ -120,6 +127,11 @@ export function MarketplaceShell({
   });
   const latestListing = searchParams.get("listing") === "latest";
   const catalogView = searchParams.get("view") === "list" ? "list" : "grid";
+  const hasCategory = Boolean(categoryCaption || game || latestListing);
+  const seriesOptions = buildStorefrontFilterOptions(
+    { setCodes: filterSource?.selectionSetCodes ?? [] },
+    { setCodes: grouped.SET_CODE },
+  ).setCodes;
 
   const setCatalogView = (next: "grid" | "list") => {
     const params = new URLSearchParams(searchParams.toString());
@@ -141,52 +153,37 @@ export function MarketplaceShell({
 
   return (
     <div className={`${homeContainer} flex flex-col gap-8 pt-16 pb-8 text-trtcg-ink`}>
-      {searchQuery ? (
-        <form
-          className="flex flex-col items-stretch gap-4 rounded-[16px] bg-trtcg-surface p-6 shadow-trtcg-card sm:flex-row sm:items-end"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            submitSearch(String(data.get("search") ?? ""));
-          }}
-        >
-          <label className="flex min-w-0 flex-1 flex-col gap-2 text-[14px] font-medium">
-            搜尋
-            <input
-              name="search"
-              defaultValue={searchQuery}
-              key={searchQuery}
-              placeholder="搜尋商品、卡名或卡號…"
-              className="h-[48px] rounded-[12px] border border-trtcg-input-border bg-trtcg-surface px-4 text-[16px] font-normal text-trtcg-ink outline-none focus:border-trtcg-gold"
-            />
-          </label>
-          <FoundationButton type="submit" variant="primary" className="shrink-0">
-            搜尋
-          </FoundationButton>
-        </form>
-      ) : null}
-      <div className="flex flex-col gap-3">
-        <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">
-          {searchQuery ? `搜尋「${searchQuery}」` : latestListing ? "最新預訂" : game ? game.label : "商品"}
-        </h1>
-        {latestListing && !searchQuery ? (
-          <p className="text-[16px] leading-[1.65] text-trtcg-muted">最新上架及預購商品，不限封盒。</p>
-        ) : null}
-        {game?.secondary && !searchQuery && !latestListing ? (
-          <p className="text-[16px] leading-[1.65] text-trtcg-muted">{game.secondary}</p>
-        ) : null}
-        {categoryCaption && !latestListing && !comingSoon && (
-          <p className="text-[16px] leading-[1.65] text-trtcg-muted">分類：{categoryCaption}</p>
-        )}
-        {shown && !comingSoon && (
-          <p className="text-[16px] leading-[1.65] text-trtcg-muted">
-            {searchQuery
-              ? `找到 ${shown.total} 件相關商品${
-                  shown.catalog && shown.catalog.total > 0 ? `，卡表 ${shown.catalog.total} 張` : ""
-                }`
-              : `共 ${shown.total} 件商品`}
-          </p>
-        )}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">
+            {searchQuery && !hasCategory
+              ? `搜尋「${searchQuery}」`
+              : latestListing
+                ? "最新預訂"
+                : game
+                  ? game.label
+                  : "商品"}
+          </h1>
+          {latestListing && !searchQuery ? (
+            <p className="text-[16px] leading-[1.65] text-trtcg-muted">最新上架及預購商品，不限封盒。</p>
+          ) : null}
+          {game?.secondary && !searchQuery && !latestListing ? (
+            <p className="text-[16px] leading-[1.65] text-trtcg-muted">{game.secondary}</p>
+          ) : null}
+          {categoryCaption && !latestListing && !comingSoon && (
+            <p className="text-[16px] leading-[1.65] text-trtcg-muted">分類：{categoryCaption}</p>
+          )}
+          {shown && !comingSoon && (
+            <p className="text-[16px] leading-[1.65] text-trtcg-muted">
+              {searchQuery && !hasCategory
+                ? `找到 ${shown.total} 件相關商品${
+                    shown.catalog && shown.catalog.total > 0 ? `，卡表 ${shown.catalog.total} 張` : ""
+                  }`
+                : `共 ${shown.total} 件商品`}
+            </p>
+          )}
+        </div>
+        {!comingSoon ? <CategorySearch query={searchQuery} onSubmit={submitSearch} /> : null}
       </div>
 
       <div className="flex flex-col items-start gap-8 xl:flex-row">
@@ -235,27 +232,18 @@ export function MarketplaceShell({
               </SheetContent>
             </Sheet>
             <p className="hidden text-[14px] font-medium leading-[1.45] text-trtcg-ink xl:block">篩選</p>
-            <div className="flex items-center gap-2" role="group" aria-label="目錄版面">
-              {(
-                [
-                  ["grid", "格狀"],
-                  ["list", "卡表"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={catalogView === value}
-                  onClick={() => setCatalogView(value)}
-                  className={
-                    catalogView === value
-                      ? "h-12 rounded-[10px] bg-trtcg-header px-4 text-[14px] font-bold text-white"
-                      : "h-12 rounded-[10px] border border-trtcg-header bg-trtcg-surface px-4 text-[14px] font-bold text-trtcg-header"
-                  }
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <SeriesFilterMenu
+                options={seriesOptions}
+                selected={activeFilters.setCodes}
+                onToggle={(code) =>
+                  changeFilters({
+                    ...activeFilters,
+                    ...selectStorefrontSetCode(activeFilters, code),
+                  })
+                }
+              />
+              <CatalogViewToggle value={catalogView} onChange={setCatalogView} />
             </div>
             <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
               <span>排序</span>
@@ -277,7 +265,7 @@ export function MarketplaceShell({
           </div>
           {shown ? (
             <>
-              {searchQuery && shown.catalog && (
+              {searchQuery && !hasCategory && shown.catalog && (
                 <CatalogHitStrip
                   cards={shown.catalog.cards}
                   total={shown.catalog.total}

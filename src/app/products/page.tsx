@@ -1,6 +1,6 @@
 import { MarketplaceShell } from "@/components/marketplace/marketplace-shell";
 import { CATALOG_FRAME_PRODUCTS, isGenericDemoCatalog } from "@/lib/catalog-frame";
-import { getProducts } from "@/lib/products";
+import { enrichProduct, getProducts } from "@/lib/products";
 import {
   filtersFromSearchParams,
   productFiltersFromSearchParams,
@@ -23,6 +23,13 @@ function withFrameProducts(loaded: ProductsResponse, products: ProductWithVarian
     products,
     total: products.length,
     totalPages: 1,
+    selectionSetCodes: [
+      ...new Set(
+        products
+          .map((product) => enrichProduct(product).setCode?.trim())
+          .filter((code): code is string => Boolean(code)),
+      ),
+    ],
     filters: {
       ...loaded.filters,
       cardSets: [...new Set(products.map((product) => product.cardSet).filter(Boolean))] as string[],

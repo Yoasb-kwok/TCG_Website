@@ -69,6 +69,8 @@ export interface ProductsResponse {
   page: number;
   pageSize: number;
   totalPages: number;
+  /** Set codes on the current category, before the series checkboxes themselves. */
+  selectionSetCodes: string[];
   filters: {
     cardSets: string[];
     rarities: string[];

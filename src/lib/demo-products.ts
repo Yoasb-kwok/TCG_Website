@@ -77,6 +77,7 @@ export const DEMO_PRODUCTS: ProductWithVariants[] = [
     cardSet: "Scarlet & Violet—151",
     cardNumber: "025/165",
     rarity: "Common",
+    cardCategory: "道具",
     pokemonType: "Lightning",
     language: "zh-HK",
     images: [

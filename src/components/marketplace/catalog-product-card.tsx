@@ -6,6 +6,7 @@ import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { FoundationButton } from "@/components/foundations/button";
 import { homeCardShadow } from "@/components/home/home-layout";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
+import { cardCategoryDisplayLabel, catalogTypeLine } from "@/lib/card-category";
 import { formatPrice } from "@/lib/format";
 import { cartDraftFromProduct, purchasableVariant } from "@/lib/phase2/storefront-copy";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
@@ -14,10 +15,13 @@ import { useCart } from "@/providers/cart-provider";
 
 function typeLine(
   product: ProductWithVariants,
-  labelFor: (kind: "PRODUCT_TYPE", value: string) => string,
+  labelFor: (kind: "PRODUCT_TYPE" | "CARD_CATEGORY", value: string) => string,
 ): string {
   const label = getProductTypeDisplayLabel(product.type, labelFor);
-  return product.cardSet ? `${label} · ${product.cardSet}` : label;
+  const category = product.cardCategory?.trim()
+    ? cardCategoryDisplayLabel(product.cardCategory, labelFor("CARD_CATEGORY", product.cardCategory))
+    : null;
+  return catalogTypeLine(label, product.cardSet, category);
 }
 
 export function CatalogProductCard({ product }: { product: ProductWithVariants }) {
