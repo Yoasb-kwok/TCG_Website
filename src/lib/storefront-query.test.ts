@@ -3,11 +3,15 @@ import { describe, it } from "node:test";
 import { getProducts } from "./products";
 import {
   DEFAULT_STOREFRONT_FILTERS,
+  applyCategoryFilters,
   catalogForRequest,
+  classifyRouterFilterEcho,
   filtersFromSearchParams,
   productFiltersFromSearchParams,
   recordToURLSearchParams,
+  sameQueryString,
   searchParamsWithFilters,
+  storefrontProductsHref,
   storefrontRequestParams,
 } from "./storefront-query";
 import type { FilterState } from "./storefront-query";
@@ -127,6 +131,82 @@ describe("storefront catalog query", () => {
       data.products.map((product) => product.slug).sort(),
       ["charizard-ex-151", "mew-ex-151", "pikachu-151", "sv151-booster", "umbreon-vmax-evolving"],
     );
+  });
+
+  it("writes 有現貨 into the shareable URL and reads it back", () => {
+    const current = new URLSearchParams("game=pokemon&type=SINGLE");
+    const checked = searchParamsWithFilters(current, {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE"],
+      setCodes: ["M2F"],
+      inStock: true,
+    });
+    assert.equal(checked.get("game"), "pokemon");
+    assert.equal(checked.get("type"), "SINGLE");
+    assert.equal(checked.get("setCode"), "M2F");
+    assert.equal(checked.get("inStock"), "true");
+    assert.equal(checked.has("page"), false);
+
+    const parsed = filtersFromSearchParams(checked);
+    assert.equal(parsed.inStock, true);
+    assert.deepEqual(parsed.setCodes, ["M2F"]);
+    const request = storefrontRequestParams(checked, parsed, 1);
+    assert.equal(request.get("inStock"), "true");
+
+    const cleared = searchParamsWithFilters(checked, {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE"],
+      inStock: false,
+    });
+    assert.equal(cleared.has("inStock"), false);
+    assert.equal(cleared.has("setCode"), false);
+    assert.equal(cleared.get("type"), "SINGLE");
+    assert.equal(filtersFromSearchParams(cleared).inStock, false);
+    assert.equal(storefrontProductsHref(cleared.toString()), `/products?${cleared.toString()}`);
+    assert.equal(storefrontProductsHref(""), "/products");
+  });
+
+  it("keeps a checked 有現貨 when a category link replaces the other filters", () => {
+    const kept = applyCategoryFilters(
+      { ...DEFAULT_STOREFRONT_FILTERS, inStock: true, sort: "priceAsc" },
+      new URLSearchParams("game=pokemon&type=SEALED_BOX"),
+    );
+    assert.equal(kept.inStock, true);
+    assert.equal(kept.sort, "priceAsc");
+    assert.deepEqual(kept.types, ["SEALED_BOX"]);
+  });
+
+  it("ignores a stale router echo after a fast uncheck and recheck", () => {
+    const base = "game=pokemon&type=SINGLE";
+    const checked = searchParamsWithFilters(base, {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE"],
+      setCodes: ["M2F"],
+    }).toString();
+    const rechecked = searchParamsWithFilters(checked, {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE"],
+      setCodes: ["M2F"],
+      inStock: true,
+    }).toString();
+    const sync = {
+      latestQuery: rechecked,
+      baseQuery: base,
+      confirmed: false,
+      publishedQueries: [checked, rechecked],
+    };
+    assert.equal(classifyRouterFilterEcho(sync, base), "ignore-stale");
+    assert.equal(classifyRouterFilterEcho(sync, checked), "ignore-stale");
+    assert.equal(classifyRouterFilterEcho(sync, rechecked), "caught-up");
+    assert.equal(
+      classifyRouterFilterEcho({ ...sync, confirmed: true }, "game=pokemon&type=SEALED_BOX"),
+      "external",
+    );
+    assert.equal(
+      classifyRouterFilterEcho({ ...sync, confirmed: true }, base),
+      "external",
+    );
+    assert.equal(sameQueryString(rechecked, new URLSearchParams(rechecked).toString()), true);
   });
 
   it("keeps 其他系列 under 單卡 from also returning sealed products", async () => {
