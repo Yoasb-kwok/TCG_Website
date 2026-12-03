@@ -70,6 +70,7 @@ export function filtersFromSearchParams(url: SearchListReader): FilterState {
     setCodes: url.getAll("setCode").filter(Boolean),
     rarityTiers: url.getAll("rarityTier").filter(Boolean),
     languages: url.getAll("language").filter(Boolean),
+    inStock: url.get("inStock") === "true",
   };
 }
 
@@ -88,7 +89,10 @@ export function applyCategoryFilters(base: FilterState, url: SearchListReader): 
   };
 }
 
-/** Writes the panel's category choices onto the current query, dropping a cleared category. */
+/**
+ * Writes the panel's category choices and the in-stock toggle onto the current query.
+ * A cleared category or an unchecked 有現貨 drops that param. Sort and price stay off the URL.
+ */
 export function searchParamsWithFilters(
   current: { toString(): string },
   filters: FilterState,
@@ -102,8 +106,60 @@ export function searchParamsWithFilters(
   for (const value of filters.rarities) params.append("rarity", value);
   for (const value of filters.rarityTiers) params.append("rarityTier", value);
   for (const value of filters.pokemonTypes) params.append("pokemonType", value);
+  if (filters.inStock) params.set("inStock", "true");
+  else params.delete("inStock");
   params.delete("page");
   return params;
+}
+
+export function storefrontProductsHref(query: string): string {
+  return query ? `/products?${query}` : "/products";
+}
+
+/** Param order and encoding can differ; the filter values are what must match. */
+export function sameQueryString(a: string, b: string): boolean {
+  const left = new URLSearchParams(a);
+  const right = new URLSearchParams(b);
+  const keys = [...new Set([...left.keys(), ...right.keys()])].sort();
+  for (const key of keys) {
+    const leftValues = left.getAll(key);
+    const rightValues = right.getAll(key);
+    if (leftValues.length !== rightValues.length) return false;
+    for (let index = 0; index < leftValues.length; index += 1) {
+      if (leftValues[index] !== rightValues[index]) return false;
+    }
+  }
+  return true;
+}
+
+export interface FilterQuerySync {
+  /** Last query the panel published. Null before it writes, or after an outside navigation. */
+  latestQuery: string | null;
+  /** Router query when the current edit streak started. */
+  baseQuery: string | null;
+  /** True after the router has reported `latestQuery`, so the pre-edit URL is no longer in flight. */
+  confirmed: boolean;
+  /** Every query this streak published. A slower echo of an earlier tap stays recognizable. */
+  publishedQueries: readonly string[];
+}
+
+/**
+ * Checkbox edits publish the address bar before Next's router reports them.
+ * Until the router confirms the latest query, the pre-edit URL is still in flight.
+ * After that, an older tap can still arrive late. Neither one may be copied onto
+ * the checkbox. A menu link that is none of those queries still replaces the panel.
+ */
+export function classifyRouterFilterEcho(
+  sync: FilterQuerySync,
+  routerQuery: string,
+): "external" | "caught-up" | "ignore-stale" {
+  if (sync.latestQuery === null) return "external";
+  if (sameQueryString(routerQuery, sync.latestQuery)) return "caught-up";
+  if (!sync.confirmed && sync.baseQuery !== null && sameQueryString(routerQuery, sync.baseQuery)) {
+    return "ignore-stale";
+  }
+  if (sync.publishedQueries.some((query) => sameQueryString(query, routerQuery))) return "ignore-stale";
+  return "external";
 }
 
 interface SearchReader {

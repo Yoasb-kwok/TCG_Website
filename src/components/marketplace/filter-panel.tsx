@@ -64,14 +64,14 @@ function FilterCheck({
   onCheckedChange: () => void;
 }) {
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex w-full items-center gap-2">
       <Checkbox
         id={id}
         checked={checked}
         onCheckedChange={onCheckedChange}
-        className="mt-0.5"
+        className="shrink-0"
       />
-      <Label htmlFor={id} className="text-sm leading-snug text-trtcg-ink">
+      <Label htmlFor={id} className="min-h-8 flex-1 cursor-pointer py-1 text-sm leading-snug text-trtcg-ink">
         {label}
       </Label>
     </div>
@@ -139,13 +139,13 @@ export function FilterPanel({
         </label>
       ) : null}
 
-      <label className="flex items-center gap-2 text-[13px] leading-[1.6] text-trtcg-ink">
+      <label className="flex w-full cursor-pointer items-center gap-2 py-1 text-[13px] leading-[1.6] text-trtcg-ink">
         <input
           id={fieldId("in-stock")}
           type="checkbox"
           checked={filters.inStock}
           onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
-          className="size-3.5 accent-[#080808]"
+          className="size-3.5 shrink-0 accent-[#080808]"
         />
         有現貨
       </label>

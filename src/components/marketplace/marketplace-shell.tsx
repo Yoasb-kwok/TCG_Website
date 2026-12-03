@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,9 +28,13 @@ import {
   applyCategoryFilters,
   catalogForRequest,
   categoryFilterKey,
+  classifyRouterFilterEcho,
   filtersFromSearchParams,
+  sameQueryString,
   searchParamsWithFilters,
+  storefrontProductsHref,
   storefrontRequestParams,
+  type FilterQuerySync,
   type FilterState,
 } from "@/lib/storefront-query";
 import type { ProductsResponse } from "@/lib/types";
@@ -39,6 +43,29 @@ function withoutInStock(key: string) {
   const params = new URLSearchParams(key);
   params.delete("inStock");
   return params.toString();
+}
+
+const EMPTY_FILTER_SYNC: FilterQuerySync = {
+  latestQuery: null,
+  baseQuery: null,
+  confirmed: false,
+  publishedQueries: [],
+};
+
+function withPublishedQuery(current: FilterQuerySync, query: string, routerQuery: string): FilterQuerySync {
+  const starting = current.latestQuery === null;
+  return {
+    latestQuery: query,
+    baseQuery: starting ? routerQuery : current.baseQuery,
+    confirmed: starting ? false : current.confirmed && sameQueryString(routerQuery, query),
+    publishedQueries: starting ? [query] : [...current.publishedQueries, query],
+  };
+}
+
+/** The address bar is updated before Next's router, so a fast second tap must read it. */
+function browserProductsQuery(fallback: string): string {
+  if (typeof window === "undefined" || window.location.pathname !== "/products") return fallback;
+  return window.location.search.replace(/^\?/, "");
 }
 
 /** The products page swaps the generic demo for CATALOG_FRAME_PRODUCTS. Those ids stay on the first paint only. */
@@ -56,31 +83,62 @@ export function MarketplaceShell({
   const router = useRouter();
   const searchParams = useSearchParams();
   const categoryKey = categoryFilterKey(searchParams);
+  const routerQuery = searchParams.toString();
   const [filters, setFilters] = useState<FilterState>(() => filtersFromSearchParams(searchParams));
   const [page, setPage] = useState(1);
-  const urlKey = searchParams.toString();
-  const [trackedUrl, setTrackedUrl] = useState(urlKey);
+  const [trackedUrl, setTrackedUrl] = useState(routerQuery);
   const [trackedCategory, setTrackedCategory] = useState(categoryKey);
+  const [sync, setSync] = useState<FilterQuerySync>(EMPTY_FILTER_SYNC);
+  const repairCountRef = useRef(0);
+  const repairKeyRef = useRef<string | null>(null);
+  const echo = classifyRouterFilterEcho(sync, routerQuery);
   const categoryChanged = trackedCategory !== categoryKey;
-  if (categoryChanged) {
-    setTrackedCategory(categoryKey);
-    setFilters(applyCategoryFilters(filters, searchParams));
-    setPage(1);
+  const adoptingExternal = echo === "external" && (categoryChanged || sync.latestQuery !== null);
+  let adoptedFilters = filters;
+  let visibleSync = sync;
+  if (echo === "caught-up") {
+    if (!sync.confirmed) {
+      visibleSync = { ...sync, confirmed: true };
+      setSync(visibleSync);
+    }
+    if (categoryChanged) {
+      setTrackedCategory(categoryKey);
+      setPage(1);
+    }
+  } else if (adoptingExternal) {
+    adoptedFilters = categoryChanged ? applyCategoryFilters(filters, searchParams) : filters;
+    const query = searchParamsWithFilters(routerQuery, adoptedFilters).toString();
+    if (categoryChanged) {
+      setTrackedCategory(categoryKey);
+      setFilters(adoptedFilters);
+      setPage(1);
+    }
+    visibleSync = sameQueryString(query, routerQuery)
+      ? EMPTY_FILTER_SYNC
+      : {
+          latestQuery: query,
+          baseQuery: routerQuery,
+          confirmed: false,
+          publishedQueries: [query],
+        };
+    setSync(visibleSync);
   }
   const [result, setResult] = useState<{ key: string; data: ProductsResponse }>({
     key: initialKey,
     data: initialData,
   });
 
-  const urlChanged = trackedUrl !== urlKey;
-  if (urlChanged) {
-    setTrackedUrl(urlKey);
+  const urlChanged = trackedUrl !== routerQuery;
+  if (urlChanged && echo !== "ignore-stale") {
+    setTrackedUrl(routerQuery);
     setPage(1);
   }
 
-  const currentPage = urlChanged || categoryChanged ? 1 : page;
-  const activeFilters = categoryChanged ? applyCategoryFilters(filters, searchParams) : filters;
-  const activeKey = storefrontRequestParams(searchParams, activeFilters, currentPage).toString();
+  const currentPage = (adoptingExternal && categoryChanged) || (urlChanged && echo !== "ignore-stale") ? 1 : page;
+  const activeFilters = adoptingExternal && categoryChanged ? adoptedFilters : filters;
+  const visibleQuery = visibleSync.latestQuery ?? routerQuery;
+  const visibleParams = new URLSearchParams(visibleQuery);
+  const activeKey = storefrontRequestParams(visibleParams, activeFilters, currentPage).toString();
   const frameInStock =
     isFrameOverlay(initialData) &&
     activeFilters.inStock &&
@@ -93,8 +151,27 @@ export function MarketplaceShell({
   const serverMatch = activeKey === initialKey ? { key: initialKey, data: initialData } : null;
   const shown = frameShown ?? catalogForRequest(serverMatch ?? result, activeKey);
   const catalogReady = shown !== null;
-  const game = catalogGame(searchParams.get("game"));
+  const game = catalogGame(visibleParams.get("game"));
   const comingSoon = Boolean(game && !game.supported);
+
+  useLayoutEffect(() => {
+    const latest = sync.latestQuery;
+    if (repairKeyRef.current !== latest) {
+      repairKeyRef.current = latest;
+      repairCountRef.current = 0;
+    }
+    if (latest === null || window.location.pathname !== "/products") return;
+    const currentQuery = window.location.search.replace(/^\?/, "");
+    if (sameQueryString(currentQuery, latest)) return;
+    const stalePublish = sync.publishedQueries.some(
+      (query) => sameQueryString(query, currentQuery) && !sameQueryString(query, latest),
+    );
+    const unconfirmedBase =
+      !sync.confirmed && sync.baseQuery !== null && sameQueryString(currentQuery, sync.baseQuery);
+    if ((!stalePublish && !unconfirmedBase) || repairCountRef.current >= 4) return;
+    repairCountRef.current += 1;
+    window.history.replaceState(null, "", storefrontProductsHref(latest));
+  }, [sync]);
 
   useEffect(() => {
     if (catalogReady || comingSoon) return;
@@ -121,17 +198,22 @@ export function MarketplaceShell({
     };
   }, [activeKey, catalogReady, comingSoon]);
 
+  const publishQuery = (query: string) => {
+    setSync((current) => withPublishedQuery(current, query, routerQuery));
+    const currentQuery = window.location.search.replace(/^\?/, "");
+    if (window.location.pathname === "/products" && sameQueryString(currentQuery, query)) return;
+    window.history.replaceState(null, "", storefrontProductsHref(query));
+  };
+
+  // router.replace waits for a new products payload. A second tap in that gap
+  // still saw the old query, and the late navigation copied it back onto the checkbox.
   const changeFilters = (next: FilterState) => {
     setFilters(next);
     setPage(1);
-    const params = searchParamsWithFilters(searchParams, next);
-    const query = params.toString();
-    if (query !== searchParams.toString()) {
-      router.replace(query ? `/products?${query}` : "/products", { scroll: false });
-    }
+    publishQuery(searchParamsWithFilters(browserProductsQuery(routerQuery), next).toString());
   };
 
-  const searchQuery = searchParams.get("search")?.trim() ?? "";
+  const searchQuery = visibleParams.get("search")?.trim() ?? "";
   const filterSource = shown ?? result.data;
   const listedProducts = shown
     ? activeFilters.inStock
@@ -139,31 +221,31 @@ export function MarketplaceShell({
       : shown.products
     : [];
   const categoryCaption = describeProductCategoryQuery({
-    type: searchParams.get("type"),
-    language: searchParams.get("language"),
-    cardSet: searchParams.get("cardSet"),
-    setCodes: searchParams.getAll("setCode"),
+    type: activeFilters.types[0] ?? null,
+    language: activeFilters.languages[0] ?? null,
+    cardSet: activeFilters.cardSets[0] ?? null,
+    setCodes: activeFilters.setCodes,
   });
-  const latestListing = searchParams.get("listing") === "latest";
-  const catalogView = searchParams.get("view") === "list" ? "list" : "grid";
+  const latestListing = visibleParams.get("listing") === "latest";
+  const catalogView = visibleParams.get("view") === "list" ? "list" : "grid";
   const hasCategory = Boolean(categoryCaption || game || latestListing);
 
   const setCatalogView = (next: "grid" | "list") => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(browserProductsQuery(routerQuery));
     if (next === "list") params.set("view", "list");
     else params.delete("view");
-    const query = params.toString();
-    router.replace(query ? `/products?${query}` : "/products", { scroll: false });
+    publishQuery(params.toString());
   };
 
   const submitSearch = (query: string) => {
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(browserProductsQuery(routerQuery));
     const trimmed = query.trim();
     if (trimmed) params.set("search", trimmed);
     else params.delete("search");
     params.delete("page");
     const next = params.toString();
-    router.push(next ? `/products?${next}` : "/products");
+    setSync((current) => withPublishedQuery(current, next, routerQuery));
+    router.push(storefrontProductsHref(next));
   };
 
   return (
