@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
+import { OFFICIAL_LOGO_SRC, SITE_BRAND } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 export function BrandMark({
@@ -13,13 +15,20 @@ export function BrandMark({
   size?: "header" | "footer" | "pos";
 }) {
   const [failed, setFailed] = useState(false);
-  const showImage = Boolean(logoUrl) && !failed;
+  const custom = Boolean(logoUrl) && !failed;
+  const showName = custom || name.trim() !== SITE_BRAND;
   const circle =
     size === "pos"
-      ? "size-12 text-[13px] font-bold"
+      ? "size-12"
       : size === "footer"
-        ? "size-9 text-[12px]"
-        : "size-10 text-[13px]";
+        ? "size-9"
+        : "size-10";
+  const wordmark =
+    size === "pos"
+      ? "h-12 w-auto"
+      : size === "footer"
+        ? "h-9 w-auto"
+        : "h-[60px] w-auto max-w-[46vw] sm:h-[76px] sm:max-w-none";
   const label =
     size === "pos"
       ? "text-[22px] font-bold tracking-tight"
@@ -29,7 +38,7 @@ export function BrandMark({
 
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      {showImage ? (
+      {custom ? (
         // Staff logos can be a data URL or any https host.
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -39,16 +48,18 @@ export function BrandMark({
           onError={() => setFailed(true)}
         />
       ) : (
-        <span
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-trtcg-gold leading-[1.6] text-trtcg-header",
-            circle,
-          )}
-        >
-          TCG
-        </span>
+        <Image
+          src={OFFICIAL_LOGO_SRC}
+          alt={showName ? "" : name}
+          width={521}
+          height={307}
+          priority={size === "header"}
+          unoptimized
+          style={{ width: "auto", height: "auto" }}
+          className={cn("shrink-0 object-contain", wordmark)}
+        />
       )}
-      <span className={cn("text-white", label)}>{name}</span>
+      {showName ? <span className={cn("text-white", label)}>{name}</span> : null}
     </span>
   );
 }

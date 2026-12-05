@@ -1,6 +1,9 @@
 /** 前台顯示品牌（不含原店名） */
 export const SITE_BRAND = "TCGHK";
 
+/** 未設定自訂標誌時，頁首與收銀使用的天睿卡遊官方標誌。 */
+export const OFFICIAL_LOGO_SRC = "/brand/official-logo.png";
+
 /** @deprecated 僅相容舊引用；請用 SITE_BRAND */
 export const SITE_NAME = "";
 /** @deprecated 僅相容舊引用；請用 SITE_BRAND */

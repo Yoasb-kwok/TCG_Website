@@ -141,13 +141,13 @@ function SiteHeaderView({
   const iconButton = storefrontIconButton;
 
   return (
-    <header className="sticky top-0 z-50 bg-trtcg-header text-white">
-      <div className="mx-auto flex h-[88px] w-full max-w-[1280px] items-center justify-between gap-6 px-4 sm:px-6 xl:px-0">
+    <header className="storefront-bar sticky top-0 z-50 text-white">
+      <div className="mx-auto flex h-[96px] w-full max-w-[1280px] items-center justify-between gap-6 px-4 sm:px-6 xl:px-0">
         <Link href="/" className="flex shrink-0 items-center">
           <BrandMark name={brand.name} logoUrl={brand.logoUrl} />
         </Link>
 
-        <nav className="hidden min-w-0 flex-1 flex-nowrap items-center gap-4 overflow-x-auto xl:flex" aria-label="商店">
+        <nav className="hidden min-w-0 flex-1 flex-nowrap items-center gap-6 overflow-x-auto xl:flex" aria-label="商店">
           {NAV_ITEMS.map((item) =>
             item.hasMegaMenu ? (
               <div
@@ -159,7 +159,7 @@ function SiteHeaderView({
                 <button
                   ref={productsButtonRef}
                   type="button"
-                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md text-[14px] font-medium leading-[1.45] text-white transition hover:text-trtcg-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold"
+                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md text-[16px] font-medium leading-[1.45] text-white transition hover:text-trtcg-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold"
                   aria-expanded={megaOpen}
                   aria-controls="storefront-mega"
                   aria-haspopup="true"
@@ -192,7 +192,7 @@ function SiteHeaderView({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "shrink-0 text-[14px] font-medium leading-[1.45] whitespace-nowrap transition hover:text-trtcg-gold",
+                  "shrink-0 text-[16px] font-medium leading-[1.45] whitespace-nowrap transition hover:text-trtcg-gold",
                   latestCurrent && item.href === LATEST_LISTING_HREF
                     ? "text-trtcg-gold"
                     : "text-white",
@@ -279,7 +279,7 @@ function SiteHeaderView({
       />
 
       {mobileOpen && (
-        <div className="border-t border-[#c8a24a]/40 bg-[#080808] px-4 py-4 text-white xl:hidden">
+        <div className="storefront-bar border-t border-white/15 px-4 py-4 text-white xl:hidden">
           {session?.user ? (
             <>
               <p className="mb-2 truncate py-2 text-sm text-white">
@@ -383,9 +383,6 @@ function SiteHeaderView({
         </div>
       )}
 
-      <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 xl:px-0">
-        <div className="h-px bg-trtcg-gold/55" />
-      </div>
       <CartSheet />
     </header>
   );

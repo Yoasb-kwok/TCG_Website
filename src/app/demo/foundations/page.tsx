@@ -127,7 +127,7 @@ export default function FoundationsPage() {
           <h2 className="text-[14px] font-bold leading-[1.45]">Typography</h2>
           <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <p className="text-[13px] leading-[1.6] text-trtcg-muted">Noto Sans TC</p>
+              <p className="text-[13px] leading-[1.6] text-trtcg-muted">GenSen Rounded TW</p>
               <p className="mt-2 text-[28px] font-bold leading-[1.4]">香港 Pokémon TCG 專門店</p>
             </div>
             <div>
