@@ -10,7 +10,7 @@ export const homeDisabledButton =
 export const homeQuietLink =
   "inline-flex h-[48px] items-center justify-center rounded-[10px] bg-trtcg-quiet px-[24px] text-[14px] font-bold leading-[1.45] text-trtcg-header transition hover:bg-trtcg-lime focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold";
 
-/** Header glyphs on the black bar. Hover uses the same gold token as the nav links. */
+/** Header glyphs on the navy storefront bar. Hover uses the same gold token as the nav links. */
 export const storefrontIconButton =
   "inline-flex items-center justify-center rounded-md text-white transition hover:bg-trtcg-gold/20 hover:text-trtcg-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold";
 

@@ -172,6 +172,17 @@
 
 /* Scoped navy palette for the public demo shop. Live storefront tokens stay unchanged. */
 /* Soft field #f7f5ef. Foundations paper is --trtcg-paper (#F2EFEB). See docs/FOUNDATIONS.md. */
+/* 源泉圓體。--font-sans 由 .font-gensen 寫入，Tailwind font-sans 讀同一個變數。
+   next/font 無法為每一片 unicode-range 指定不同區段，所以字型檔用 public CSS 載入。 */
+.font-gensen {
+  --font-sans: "GenSen Rounded TW", sans-serif;
+}
+
+/* 店面導覽列。色值取自 Boss 頁首稿 #0F2439。按鈕、頁尾、收銀仍用 --trtcg-header。 */
+.storefront-bar {
+  background-color: #0f2439;
+}
+
 .storefront-canvas {
   background-color: #f7f5ef;
   color: #0a0a09;
