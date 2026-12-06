@@ -298,7 +298,7 @@ export function SiteContentManager() {
       {activeTab === "home" && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            前台封面預設是五張已含標題的設計稿，按原圖比例顯示，不再另外疊上標題。資料庫若仍是舊的預設 Banner，前台也會改顯示這五張。上傳自己的圖片並儲存後，才會改為該組橫幅。
+            前台封面左方輪播兩張（波導探求者、店內剪影），右方直排三張（單卡、新品預訂、週邊）。圖按原比例顯示，不再另外疊上標題。資料庫若仍是舊的預設 Banner，前台也會改顯示這五張。上傳自己的圖片並儲存後，才會改為該組橫幅。
           </p>
           {banners.map((banner, index) => (
             <div key={`${banner.id || "new"}-${index}`} className="rounded-lg border border-border p-4">

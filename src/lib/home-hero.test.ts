@@ -6,6 +6,7 @@ import {
   bannerIsDesignedArtwork,
   heroUsesBuiltinArtwork,
   isLegacyHomeBanner,
+  splitDesignedCover,
 } from "./home-hero";
 
 test("an empty or preset image keeps the designed 151 artwork", () => {
@@ -55,6 +56,38 @@ test("the homepage cover is the five designed artworks, in order", () => {
     assert.equal(heroUsesBuiltinArtwork(banner), false);
     assert.equal(isLegacyHomeBanner(banner), false);
   }
+});
+
+test("the five covers split into a two-slide carousel and three promo tiles", () => {
+  const split = splitDesignedCover(HERO_BANNERS);
+  assert.ok(split);
+  assert.deepEqual(
+    split.slides.map((banner) => banner.image),
+    ["/banners/covers/01-wave-lucario.webp", "/banners/covers/05-store.webp"],
+  );
+  assert.deepEqual(
+    split.tiles.map((banner) => banner.image),
+    [
+      "/banners/covers/02-singles.webp",
+      "/banners/covers/03-preorder.webp",
+      "/banners/covers/04-accessories.webp",
+    ],
+  );
+  assert.equal(splitDesignedCover(HERO_BANNERS.slice(0, 4)), null);
+  assert.equal(
+    splitDesignedCover([
+      ...HERO_BANNERS,
+      {
+        id: "extra",
+        title: "自訂",
+        subtitle: "",
+        image: "/uploads/banners/custom.png",
+        href: "/products",
+        gradient: "",
+      },
+    ]),
+    null,
+  );
 });
 
 test("only the previous default slides count as a legacy cover set", () => {
