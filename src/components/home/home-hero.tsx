@@ -1,10 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { FoundationButton } from "@/components/foundations/button";
-import { heroUsesBuiltinArtwork } from "@/lib/home-hero";
+import { homeContainer } from "@/components/home/home-layout";
+import { bannerIsDesignedArtwork, heroUsesBuiltinArtwork, splitDesignedCover } from "@/lib/home-hero";
 import type { HomeBannerItem } from "@/lib/site-content";
+import { cn } from "@/lib/utils";
 
 const FALLBACK_SLIDE: HomeBannerItem = {
   id: "scarlet-violet-151",
@@ -18,6 +21,10 @@ const FALLBACK_SLIDE: HomeBannerItem = {
 /** Soft frames 5:2 and 18:157 share this atmosphere. */
 const HERO_ATMOSPHERE =
   "linear-gradient(139deg, rgb(8, 8, 12) 13%, rgb(61, 44, 120) 47%, rgb(224, 163, 40) 84%)";
+
+function coverLabel(slide: HomeBannerItem): string {
+  return [slide.title.trim(), slide.subtitle.trim()].filter(Boolean).join(" ");
+}
 
 function BuiltinHeroArtwork() {
   return (
@@ -70,20 +77,172 @@ function BuiltinHeroArtwork() {
   );
 }
 
+const COVER_AUTOPLAY_MS = 5000;
+
+function CoverArtwork({
+  slide,
+  sizes,
+  preload = false,
+  onError,
+}: {
+  slide: HomeBannerItem;
+  sizes: string;
+  preload?: boolean;
+  onError?: () => void;
+}) {
+  const label = coverLabel(slide);
+  const href = slide.href.trim();
+  const image = (
+    <Image
+      src={slide.image}
+      alt={label}
+      width={1180}
+      height={720}
+      sizes={sizes}
+      unoptimized
+      preload={preload}
+      className="block h-auto w-full"
+      style={{ width: "100%", height: "auto" }}
+      onError={onError}
+    />
+  );
+  if (!href) return image;
+  return (
+    <Link
+      href={href}
+      className="block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold"
+    >
+      {image}
+    </Link>
+  );
+}
+
+function SplitCover({
+  slides,
+  tiles,
+}: {
+  slides: HomeBannerItem[];
+  tiles: HomeBannerItem[];
+}) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const slide = slides[index % slides.length] ?? slides[0];
+
+  useEffect(() => {
+    if (slides.length < 2 || paused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setTimeout(() => {
+      setIndex((current) => (current + 1) % slides.length);
+    }, COVER_AUTOPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [index, paused, slides.length]);
+
+  return (
+    <section className="py-4 lg:mx-auto lg:w-full lg:max-w-[1280px] lg:px-6 lg:py-6 xl:px-0" aria-label="首頁封面">
+      <h1 className="sr-only" aria-live="polite">
+        {coverLabel(slide)}
+      </h1>
+      <div className="lg:flex lg:items-start lg:gap-3">
+        <div
+          className="min-w-0 lg:flex-[3.13]"
+          aria-roledescription="carousel"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight") {
+              event.preventDefault();
+              setIndex((current) => (current + 1) % slides.length);
+            }
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              setIndex((current) => (current - 1 + slides.length) % slides.length);
+            }
+          }}
+        >
+          <div className="overflow-hidden bg-black">
+            <CoverArtwork
+              key={slide.image}
+              slide={slide}
+              sizes="(min-width: 1024px) 75vw, 100vw"
+              preload={index === 0}
+            />
+          </div>
+          {slides.length > 1 ? (
+            <div className="mt-2 flex items-center justify-center gap-2">
+              {slides.map((item, i) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`第 ${i + 1} 張 Banner：${coverLabel(item)}`}
+                  aria-current={i === index ? "true" : undefined}
+                  onClick={() => setIndex(i)}
+                  className={cn(
+                    "h-2 rounded-full transition-all",
+                    i === index ? "w-8 bg-trtcg-header" : "w-2 bg-trtcg-header/35 hover:bg-trtcg-header/60",
+                  )}
+                />
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="hidden min-w-0 flex-1 flex-col gap-3 lg:flex">
+          {tiles.map((tile) => (
+            <CoverArtwork
+              key={tile.id}
+              slide={tile}
+              sizes="(min-width: 1024px) 24vw, 80vw"
+            />
+          ))}
+        </div>
+      </div>
+      <p className="px-4 pt-3 text-[14px] leading-[1.45] text-trtcg-muted lg:hidden">左右滑動，探索更多</p>
+      <div className="mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 lg:hidden">
+        {tiles.map((tile) => (
+          <div key={tile.id} className="w-[82vw] max-w-[420px] shrink-0 snap-start">
+            <CoverArtwork slide={tile} sizes="82vw" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function HomeHero({ banners }: { banners: HomeBannerItem[] }) {
   const slides = banners.length > 0 ? banners : [FALLBACK_SLIDE];
   const [index, setIndex] = useState(0);
   const [broken, setBroken] = useState<string | null>(null);
   const slide = slides[index % slides.length] ?? slides[0];
   const builtin = heroUsesBuiltinArtwork(slide);
-  const showPhoto = !builtin && slide.image && broken !== slide.image;
+  const designed = bannerIsDesignedArtwork(slide.image) && broken !== slide.image;
+  const showPhoto = !builtin && !designed && slide.image && broken !== slide.image;
 
   const go = (delta: number) => {
     setIndex((current) => (current + delta + slides.length) % slides.length);
   };
 
+  const split = splitDesignedCover(slides);
+  if (split && slides.every((item) => broken !== item.image)) {
+    return <SplitCover slides={split.slides} tiles={split.tiles} />;
+  }
+
+  if (designed) {
+    return (
+      <section className={`${homeContainer} py-6 sm:py-8`} aria-label="首頁封面">
+        <h1 className="sr-only">{coverLabel(slide)}</h1>
+        <CoverArtwork
+          slide={slide}
+          sizes="(min-width: 1280px) 1280px, 100vw"
+          preload
+          onError={() => setBroken(slide.image)}
+        />
+      </section>
+    );
+  }
+
   return (
-    <section className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 xl:px-0">
+    <section className={`${homeContainer} py-8`}>
       <div
         key={slide.id}
         className="relative min-h-[280px] overflow-hidden rounded-[24px] border border-trtcg-badge-border shadow-trtcg-float sm:min-h-[340px]"
