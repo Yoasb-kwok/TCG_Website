@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { HEADER_NAV, headerNavItemCurrent } from "./header-nav";
+
+describe("storefront header nav", () => {
+  it("lists the agreed columns and no invented pages", () => {
+    assert.deepEqual(
+      HEADER_NAV.map((item) => item.label),
+      ["寶可夢", "符文戰場", "商品", "最新預訂", "會員計劃", "卡牌服務"],
+    );
+    assert.equal(HEADER_NAV.find((item) => item.id === "pokemon")?.href, "/products?game=pokemon");
+    assert.equal(HEADER_NAV.find((item) => item.id === "riftbound")?.href, "/products?game=league");
+    assert.equal(HEADER_NAV.find((item) => item.id === "riftbound")?.comingSoon, true);
+    assert.equal(HEADER_NAV.find((item) => item.id === "products")?.href, "/products");
+    assert.equal(HEADER_NAV.find((item) => item.id === "latest")?.href, "/products?listing=latest");
+    assert.equal(HEADER_NAV.find((item) => item.id === "membership")?.href, "/membership");
+    assert.deepEqual(
+      HEADER_NAV.find((item) => item.id === "services")?.children?.map((child) => [child.label, child.href]),
+      [
+        ["單卡回收", "/recycle"],
+        ["關於我們", "/about"],
+        ["送貨方式", "/shipping"],
+        ["付款方式", "/payment"],
+      ],
+    );
+    const labels = HEADER_NAV.map((item) => item.label);
+    assert.equal(labels.includes("Beyblade"), false);
+    assert.equal(labels.includes("店賽"), false);
+    assert.equal(labels.includes("攻略與消息"), false);
+    assert.equal(labels.includes("寄賣卡牌"), false);
+  });
+
+  it("marks the live section without treating 符文戰場 as a product shelf", () => {
+    const rift = HEADER_NAV.find((item) => item.id === "riftbound");
+    assert.ok(rift);
+    assert.equal(rift.children, undefined);
+    assert.equal(
+      headerNavItemCurrent(rift, { pathname: "/products", game: "league", latest: false }),
+      true,
+    );
+    const products = HEADER_NAV.find((item) => item.id === "products");
+    assert.ok(products);
+    assert.equal(
+      headerNavItemCurrent(products, { pathname: "/products", game: "", latest: false }),
+      true,
+    );
+    assert.equal(
+      headerNavItemCurrent(products, { pathname: "/products", game: "pokemon", latest: false }),
+      false,
+    );
+  });
+});

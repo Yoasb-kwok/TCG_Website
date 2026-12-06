@@ -288,7 +288,7 @@ export function MarketplaceShell({
       </div>
 
       <div className="flex flex-col items-start gap-8 xl:flex-row">
-        <div className="flex w-full min-w-0 shrink-0 flex-col gap-6 xl:sticky xl:top-[106px] xl:max-h-[calc(100vh-106px-1rem)] xl:w-[248px] xl:overflow-x-hidden xl:overflow-y-auto">
+        <div className="flex w-full min-w-0 shrink-0 flex-col gap-6 xl:sticky xl:top-[172px] xl:max-h-[calc(100vh-172px-1rem)] xl:w-[248px] xl:overflow-x-hidden xl:overflow-y-auto">
           <GameLineNav idPrefix="desk" listClassName="max-h-80 overflow-y-auto xl:max-h-none xl:overflow-visible" />
         </div>
 

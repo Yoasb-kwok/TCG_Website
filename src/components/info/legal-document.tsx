@@ -117,7 +117,7 @@ export function LegalDocument({ page }: { page: LegalPage }) {
             key={section.id}
             id={section.id}
             aria-labelledby={`${section.id}-heading`}
-            className="scroll-mt-32 rounded-[14px] border border-[#e6dfd2] bg-white p-6 shadow-trtcg-card sm:p-8"
+            className="scroll-mt-44 rounded-[14px] border border-[#e6dfd2] bg-white p-6 shadow-trtcg-card sm:p-8"
           >
             <h2 id={`${section.id}-heading`} className="text-[20px] font-medium leading-[1.4] text-[#0a0a09]">
               {section.heading}
