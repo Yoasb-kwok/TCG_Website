@@ -83,10 +83,10 @@ export function BrandEditor() {
       <div>
         <h2 className="text-base font-medium">頁首標誌與公司名稱</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          留空公司名稱會顯示 {SITE_BRAND}。清除標誌會回到金色 TCG 圓標。儲存後頁首與頁尾會一起更換。
+          留空公司名稱會顯示 {SITE_BRAND}。清除標誌會回到天睿卡遊官方標誌。自訂公司名稱仍會顯示在標誌旁。儲存後頁首與頁尾會一起更換。
         </p>
       </div>
-      <div className="rounded-xl bg-trtcg-header px-4 py-3">
+      <div className="storefront-bar rounded-xl px-4 py-3">
         <BrandMark name={name.trim() || SITE_BRAND} logoUrl={logoUrl} />
       </div>
       <label className="block text-sm">
@@ -98,7 +98,7 @@ export function BrandEditor() {
         <Input
           value={logoUrl}
           onChange={(event) => setLogoUrl(event.target.value)}
-          placeholder="留空使用金色 TCG 圓標"
+          placeholder="留空使用天睿卡遊官方標誌"
           className="mt-1"
         />
       </label>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { DM_Sans, Noto_Sans_TC, Playfair_Display } from "next/font/google";
+import { DM_Sans, Playfair_Display } from "next/font/google";
 import { StorefrontFrame } from "@/components/layout/storefront-frame";
 import { AuthSessionProvider } from "@/providers/session-provider";
 import { CartProvider } from "@/providers/cart-provider";
@@ -15,12 +15,7 @@ import {
   type ThemePreference,
 } from "@/lib/theme-preference";
 import "./globals.css";
-
-const notoSansTC = Noto_Sans_TC({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-});
+import "../../public/fonts/gensen-rounded/gensen.css";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -59,9 +54,30 @@ export default async function RootLayout({
   return (
     <html
       lang="zh-HK"
-      className={`${notoSansTC.variable} ${dmSans.variable} ${playfair.variable} ${resolved} h-full`}
+      className={`font-gensen ${dmSans.variable} ${playfair.variable} ${resolved} h-full`}
       suppressHydrationWarning
     >
+      <link
+        rel="preload"
+        href="/fonts/gensen-rounded/r-latin.woff2"
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+      />
+      <link
+        rel="preload"
+        href="/fonts/gensen-rounded/r-cjk-common-11.woff2"
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+      />
+      <link
+        rel="preload"
+        href="/fonts/gensen-rounded/m-cjk-common-11.woff2"
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+      />
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground antialiased">
         <ThemeProvider
           defaultTheme={themePreference}
