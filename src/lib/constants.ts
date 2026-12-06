@@ -5,10 +5,11 @@ export const SITE_BRAND = "TCGHK";
 export const OFFICIAL_LOGO_SRC = "/brand/official-logo.png";
 
 /**
- * 頁首官方標誌高度上限。147px 時可見圖約 139px，對齊深藍頁首稿（色帶 163px）。
- * 實際高度寫在 img style：next/image 的 height:auto 會蓋過 Tailwind。
+ * 頁首官方標誌高度上限。Boss 選定約 90px。
+ * 實際高度寫在 img style：next/image 的 height:auto 會蓋過 Tailwind，
+ * 標誌就會按 521×307 溢出頁首。
  */
-export const HEADER_LOGO_MAX_CSS_HEIGHT = "147px";
+export const HEADER_LOGO_MAX_CSS_HEIGHT = "90px";
 
 /** @deprecated 僅相容舊引用；請用 SITE_BRAND */
 export const SITE_NAME = "";
