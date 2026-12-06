@@ -1,5 +1,6 @@
 import { ABOUT_CONTACT_BODY, resolveAboutContactBody } from "@/lib/about-contact";
 import { HERO_BANNERS, SHOW_STORE_ADDRESS, SITE_BRAND, STORE } from "@/lib/constants";
+import { isLegacyHomeBanner } from "@/lib/home-hero";
 import {
   resolveHomeServices,
   type HomeServiceCardContent,
@@ -324,7 +325,9 @@ export async function getHomeContent(): Promise<HomeContent> {
       orderBy: [{ sortIndex: "asc" }, { createdAt: "asc" }],
     });
 
-    const usingDefaultBanners = bannerRows.length === 0;
+    const usingDefaultBanners =
+      bannerRows.length === 0 ||
+      bannerRows.every((item) => isLegacyHomeBanner({ title: item.title, image: item.imageUrl }));
     const banners: HomeBannerItem[] = usingDefaultBanners
       ? defaultBanners
       : bannerRows.map((item) => ({

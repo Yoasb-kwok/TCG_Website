@@ -298,7 +298,7 @@ export function SiteContentManager() {
       {activeTab === "home" && (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            首頁是橫向 Banner。左右切換時，標題、副標題與橫幅圖片會一起更換。Scarlet & Violet 151 若仍用預設系列圖，橫幅會顯示店內卡圖；上傳或貼上圖片後改為鋪滿該圖。
+            前台封面預設是五張已含標題的設計稿，按原圖比例顯示，不再另外疊上標題。資料庫若仍是舊的預設 Banner，前台也會改顯示這五張。上傳自己的圖片並儲存後，才會改為該組橫幅。
           </p>
           {banners.map((banner, index) => (
             <div key={`${banner.id || "new"}-${index}`} className="rounded-lg border border-border p-4">
