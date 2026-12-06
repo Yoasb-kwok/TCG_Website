@@ -142,8 +142,8 @@ function SiteHeaderView({
 
   return (
     <header className="storefront-bar sticky top-0 z-50 text-white">
-      <div className="mx-auto flex h-[96px] w-full max-w-[1280px] items-center justify-between gap-6 px-4 sm:px-6 xl:px-0">
-        <Link href="/" className="flex shrink-0 items-center">
+      <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between gap-2 px-3 pt-[14px] pb-[2px] sm:gap-6 sm:px-6 xl:px-0">
+        <Link href="/" className="flex min-w-0 shrink items-end self-end">
           <BrandMark name={brand.name} logoUrl={brand.logoUrl} />
         </Link>
 
@@ -209,7 +209,7 @@ function SiteHeaderView({
           )}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-3 text-white sm:gap-[22px]">
+        <div className="flex shrink-0 items-center gap-1.5 self-center text-white sm:gap-[22px]">
           <UserMenu tone="onDark" />
           <LocaleCurrencyMenu tone="onDark" />
           <HeaderSocialIcon

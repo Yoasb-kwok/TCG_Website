@@ -4,6 +4,12 @@ export const SITE_BRAND = "TCGHK";
 /** 未設定自訂標誌時，頁首與收銀使用的天睿卡遊官方標誌。 */
 export const OFFICIAL_LOGO_SRC = "/brand/official-logo.png";
 
+/**
+ * 頁首官方標誌高度上限。147px 時可見圖約 139px，對齊深藍頁首稿（色帶 163px）。
+ * 實際高度寫在 img style：next/image 的 height:auto 會蓋過 Tailwind。
+ */
+export const HEADER_LOGO_MAX_CSS_HEIGHT = "147px";
+
 /** @deprecated 僅相容舊引用；請用 SITE_BRAND */
 export const SITE_NAME = "";
 /** @deprecated 僅相容舊引用；請用 SITE_BRAND */
