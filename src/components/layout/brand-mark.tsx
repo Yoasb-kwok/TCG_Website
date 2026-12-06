@@ -71,7 +71,7 @@ export function BrandMark({
           style={officialStyle}
           className={cn(
             "object-contain",
-            size === "header" ? "block h-auto max-h-[147px] w-auto max-w-full" : cn("shrink-0", wordmark),
+            size === "header" ? "block h-auto max-h-[90px] w-auto max-w-full" : cn("shrink-0", wordmark),
           )}
         />
       )}
