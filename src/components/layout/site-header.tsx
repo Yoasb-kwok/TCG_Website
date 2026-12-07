@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { LayoutDashboard, LogOut, User, Menu, X } from "lucide-react";
-import { SiteSearchBar, SiteSearchToggle } from "@/components/layout/site-search";
+import { SiteSearchInline, SiteSearchToggle } from "@/components/layout/site-search";
 import { LocaleCurrencyMenu } from "@/components/layout/locale-currency-menu";
 import { StorefrontDesktopNav, StorefrontMobileNav } from "@/components/layout/storefront-nav";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -75,11 +75,21 @@ function SiteHeaderView({
   if (pathname !== menuPath) {
     setMenuPath(pathname);
     setMobileOpen(false);
+    setSearchOpen(false);
   }
 
   function closeMenus() {
     setMobileOpen(false);
   }
+
+  const openSearch = useCallback(() => {
+    setSearchOpen(true);
+    setMobileOpen(false);
+  }, []);
+
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+  }, []);
 
   const iconButton = storefrontIconButton;
 
@@ -106,40 +116,43 @@ function SiteHeaderView({
 
   return (
     <header className="storefront-bar sticky top-0 z-50 text-white">
-      <div className="mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-3 pt-[14px] pb-[2px] sm:px-6 xl:px-0">
-        <div className="flex items-center gap-1.5 justify-self-start xl:gap-[22px]">
+      <div className="relative mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-3 pt-[14px] pb-[2px] sm:px-6 xl:px-0">
+        <div className="flex w-full min-w-0 items-center gap-1.5 justify-self-start xl:gap-[22px]">
           <div className="flex items-center gap-1.5 xl:hidden">{renderSocialIcons()}</div>
-          <div className="hidden xl:block">
-            <SiteSearchToggle
-              appearance="ink"
-              expanded={searchOpen}
-              onToggle={() => {
-                setSearchOpen((open) => !open);
-                if (!searchOpen) setMobileOpen(false);
-              }}
+          {searchOpen ? (
+            <SiteSearchInline
+              onClose={closeSearch}
+              className={cn(
+                // 窄螢幕：搜尋框留在頁首第一列，從右側圖示位置向左展開，不另開下一列。
+                "max-[959px]:absolute max-[959px]:inset-y-0 max-[959px]:left-3 max-[959px]:right-[4rem] max-[959px]:z-30 max-[959px]:bg-[#0F2439]",
+                "sm:max-[959px]:left-6 sm:max-[959px]:right-[5.75rem]",
+                // 寬度夠停在標誌右側時，只佔圖示那一側，不蓋住置中標誌。
+                "min-[960px]:max-xl:absolute min-[960px]:max-xl:top-1/2 min-[960px]:max-xl:right-[5.75rem] min-[960px]:max-xl:z-30 min-[960px]:max-xl:w-[min(22rem,calc(50%-5.75rem-88px))] min-[960px]:max-xl:-translate-y-1/2",
+                // 桌面：取代左上角圖示，在同一格向右展開。
+                "xl:w-full xl:max-w-[22rem]",
+              )}
             />
-          </div>
+          ) : (
+            <div className="hidden xl:block">
+              <SiteSearchToggle appearance="ink" expanded={false} onToggle={openSearch} />
+            </div>
+          )}
         </div>
         <Link href="/" className="flex items-end justify-center px-2">
           <BrandMark name={brand.name} logoUrl={brand.logoUrl} />
         </Link>
 
-        <div className="flex items-center justify-end gap-1.5 justify-self-end text-white xl:gap-[22px]">
+        <div className="flex w-full min-w-0 items-center justify-end gap-1.5 justify-self-end text-white xl:gap-[22px]">
           <div className="hidden items-center gap-[22px] xl:flex">
             <UserMenu tone="onDark" />
             <LocaleCurrencyMenu tone="onDark" />
             {renderSocialIcons()}
           </div>
-          <div className="xl:hidden">
-            <SiteSearchToggle
-              appearance="ink"
-              expanded={searchOpen}
-              onToggle={() => {
-                setSearchOpen((open) => !open);
-                if (!searchOpen) setMobileOpen(false);
-              }}
-            />
-          </div>
+          {!searchOpen && (
+            <div className="xl:hidden">
+              <SiteSearchToggle appearance="ink" expanded={false} onToggle={openSearch} />
+            </div>
+          )}
           <button
             type="button"
             className={cn(iconButton, "relative")}
@@ -173,11 +186,6 @@ function SiteHeaderView({
       <nav aria-label="商店" className="hidden border-t border-white/15 xl:block">
         <StorefrontDesktopNav pathname={pathname} game={game} latest={latest} />
       </nav>
-
-      <SiteSearchBar
-        expanded={searchOpen}
-        onClose={() => setSearchOpen(false)}
-      />
 
       {mobileOpen && (
         <div className="storefront-bar border-t border-white/15 px-4 py-4 text-white xl:hidden">
