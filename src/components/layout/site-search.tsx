@@ -45,12 +45,12 @@ export function SiteSearchToggle({
   );
 }
 
-interface SiteSearchBarProps {
-  expanded: boolean;
+interface SiteSearchInlineProps {
   onClose: () => void;
+  className?: string;
 }
 
-function SiteSearchForm({ onClose }: { onClose: () => void }) {
+export function SiteSearchInline({ onClose, className }: SiteSearchInlineProps) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -76,42 +76,37 @@ function SiteSearchForm({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="border-t border-[#c8a24a]/40 bg-[#080808] px-4 py-3 sm:px-6">
-      <div className="mx-auto max-w-[1280px]">
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-            <SearchInput
-              ref={inputRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋商品、卡名或卡號…"
-              className="flex-1"
-            />
-            <Button type="submit" className="shrink-0">
-              搜尋
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="shrink-0 border-border"
-              aria-label="關閉搜尋"
-              onClick={onClose}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-        </form>
-      </div>
-    </div>
+    <form
+      role="search"
+      className={cn("flex min-w-0 items-center gap-1.5", className)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <SearchInput
+        ref={inputRef}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="搜尋商品、卡名或卡號…"
+        aria-label="搜尋商品、卡名或卡號"
+        enterKeyHint="search"
+        className="h-8 min-w-0 flex-1"
+      />
+      <Button type="submit" aria-label="搜尋" className="h-8 shrink-0 px-2.5">
+        <Search className="size-4 xl:hidden" aria-hidden="true" />
+        <span className="hidden xl:inline">搜尋</span>
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-8 shrink-0 border-border"
+        aria-label="關閉搜尋"
+        onClick={onClose}
+      >
+        <X className="h-4 w-4" />
+      </Button>
+    </form>
   );
-}
-
-export function SiteSearchBar({ expanded, onClose }: SiteSearchBarProps) {
-  if (!expanded) return null;
-  return <SiteSearchForm onClose={onClose} />;
 }
