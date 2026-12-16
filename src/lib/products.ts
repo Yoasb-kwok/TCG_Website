@@ -13,6 +13,12 @@ import {
   productListOrderBy,
   rankProductIdsByMinPrice,
 } from "@/lib/product-list-order";
+import {
+  isSinglesListing,
+  mapCatalogSeriesNames,
+  sortSinglesForStorefront,
+  type CatalogSeriesNameSource,
+} from "@/lib/single-groups";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
@@ -62,6 +68,16 @@ export function enrichProduct<T extends ProductWithVariants>(p: T): T {
     ...p,
     setCode: p.setCode ?? t.setCode,
     rarityTier: p.rarityTier ?? t.rarityTier,
+  };
+}
+
+/** 列表回傳前保留資料庫原值，分組不會讀到推斷出來的系列或稀有度。 */
+function presentListedProduct<T extends ProductWithVariants>(product: T): T {
+  return {
+    ...enrichProduct(product),
+    storedSetCode: product.setCode ?? null,
+    storedRarity: product.rarity ?? null,
+    storedRarityTier: product.rarityTier ?? null,
   };
 }
 
@@ -161,7 +177,7 @@ function setCodesOnProducts(products: { setCode?: string | null }[]): string[] {
 }
 
 function narrowDemoProducts(filters: ProductFilters, ignoreSetCodes = false): ProductWithVariants[] {
-  let products = DEMO_PRODUCTS.map(enrichProduct);
+  let products = DEMO_PRODUCTS.map(presentListedProduct);
 
   if (filters.search) {
     products = products.filter((p) => productMatchesSearch(p, filters.search!));
@@ -234,8 +250,12 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
   const page = filters.page ?? 1;
   const pageSize = filters.pageSize ?? 24;
   const sort = filters.sort ?? "newest";
+  const singlesListing = isSinglesListing(filters);
   const selection = narrowDemoProducts(filters, true);
-  const products = sortProducts(narrowDemoProducts(filters), sort);
+  const narrowed = narrowDemoProducts(filters);
+  const products = singlesListing
+    ? sortSinglesForStorefront(narrowed, sort)
+    : sortProducts(narrowed, sort);
 
   const total = products.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -250,6 +270,7 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     totalPages,
     selectionSetCodes: setCodesOnProducts(selection),
     filters: buildFilterMeta(DEMO_PRODUCTS.map(enrichProduct)),
+    ...(singlesListing ? { seriesNames: {} } : {}),
   };
 }
 
@@ -299,6 +320,65 @@ async function findProductsOrderedByMinPrice(
   });
 }
 
+/**
+ * 單卡先依系列、再依稀有度排好整份結果，再切出這一頁。
+ * 價格排序也走這裡，所以便宜的卡不會把同一個稀有度拆到不同區段。
+ */
+async function findSinglesGroupedPage(
+  prisma: ReturnType<typeof getPrisma>,
+  where: Prisma.ProductWhereInput,
+  sort: ProductSort,
+  skip: number,
+  take: number,
+) {
+  const ranked = await prisma.product.findMany({
+    where,
+    select: {
+      id: true,
+      name: true,
+      setCode: true,
+      cardNumber: true,
+      rarity: true,
+      rarityTier: true,
+      setSortIndex: true,
+      raritySortIndex: true,
+      createdAt: true,
+      variants: { select: { price: true } },
+    },
+  });
+  const ids = sortSinglesForStorefront(ranked, sort)
+    .slice(skip, skip + take)
+    .map((row) => row.id);
+  if (ids.length === 0) return [];
+
+  const rows = await prisma.product.findMany({
+    where: { id: { in: ids } },
+    include: productDetailInclude(),
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
+}
+
+async function lookupSeriesNames(
+  prisma: ReturnType<typeof getPrisma>,
+  codes: string[],
+): Promise<Record<string, string>> {
+  const unique = [...new Set(codes.map((code) => code.trim()).filter(Boolean))];
+  if (unique.length === 0) return {};
+  const rows = await prisma.catalogSet.findMany({
+    where: {
+      OR: unique.map((code) => ({
+        code: { equals: code, mode: "insensitive" as const },
+      })),
+    },
+    select: { code: true, nameZhTw: true, nameEn: true, nameJa: true },
+  });
+  return mapCatalogSeriesNames(unique, rows satisfies CatalogSeriesNameSource[]);
+}
+
 export async function getProducts(filters: ProductFilters): Promise<ProductsResponse> {
   if (!isSupportedCatalogGame(filters.game)) {
     return emptyProducts(filters);
@@ -314,6 +394,7 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
     const pageSize = Math.min(100, Math.max(1, Number.isFinite(requestedSize) ? requestedSize : 24));
     const skip = (page - 1) * pageSize;
     const sort = filters.sort ?? "newest";
+    const singlesListing = isSinglesListing(filters);
 
     const where: Record<string, unknown> = {};
     let catalog: ProductsResponse["catalog"];
@@ -382,15 +463,17 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
     const seriesWhere = { ...where };
     delete seriesWhere.setCode;
     const [products, total, allProducts, seriesRows] = await Promise.all([
-      sort === "priceAsc" || sort === "priceDesc"
-        ? findProductsOrderedByMinPrice(prisma, productWhere, sort, skip, pageSize)
-        : prisma.product.findMany({
-            where: productWhere,
-            include: productDetailInclude(),
-            orderBy: productListOrderBy(sort),
-            skip,
-            take: pageSize,
-          }),
+      singlesListing
+        ? findSinglesGroupedPage(prisma, productWhere, sort, skip, pageSize)
+        : sort === "priceAsc" || sort === "priceDesc"
+          ? findProductsOrderedByMinPrice(prisma, productWhere, sort, skip, pageSize)
+          : prisma.product.findMany({
+              where: productWhere,
+              include: productDetailInclude(),
+              orderBy: productListOrderBy(sort),
+              skip,
+              take: pageSize,
+            }),
       prisma.product.count({ where: productWhere }),
       prisma.product.findMany({
         select: {
@@ -411,7 +494,18 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
       }),
     ]);
 
-    const mapped = (products as ProductWithVariants[]).map(enrichProduct);
+    const mapped = (products as ProductWithVariants[]).map(presentListedProduct);
+    let seriesNames: Record<string, string> | undefined;
+    if (singlesListing) {
+      try {
+        seriesNames = await lookupSeriesNames(
+          prisma,
+          (products as { setCode?: string | null }[]).map((product) => product.setCode ?? ""),
+        );
+      } catch {
+        seriesNames = {};
+      }
+    }
 
     const allMapped = allProducts.map((p) =>
       enrichProduct({
@@ -437,6 +531,7 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
       selectionSetCodes: setCodesOnProducts(seriesRows),
       filters: buildFilterMeta(allMapped),
       ...(catalog ? { catalog } : {}),
+      ...(seriesNames ? { seriesNames } : {}),
     };
   } catch {
     return filterDemoProducts(filters);
