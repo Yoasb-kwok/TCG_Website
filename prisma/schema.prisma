@@ -498,6 +498,7 @@ enum PosPaymentMethod {
   PAYME
   FPS
   CARD
+  ALIPAY
 }
 
 enum PosExpenseCategory {

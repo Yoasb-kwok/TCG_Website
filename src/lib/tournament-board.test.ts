@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   addMinutesState,
@@ -249,6 +250,15 @@ test("staff entry keeps 試賽計分 separate from 計分板 / 計時", () => {
   assert.equal(STAFF_BOARD_LINKS.test.href, liveBoardHref(undefined, { test: true }));
   assert.equal(STAFF_BOARD_LINKS.live.href, "/pos/scoreboard");
   assert.notEqual(STAFF_BOARD_LINKS.test.href, STAFF_BOARD_LINKS.live.href);
+});
+
+test("admin 店賽報名 links to the staff scoreboard and the public list does not", () => {
+  const admin = readFileSync(new URL("../app/admin/(panel)/tournaments/page.tsx", import.meta.url), "utf8");
+  const storefront = readFileSync(new URL("../app/tournaments/page.tsx", import.meta.url), "utf8");
+  assert.match(admin, /STAFF_BOARD_LINKS\.live\.href/);
+  assert.match(admin, /STAFF_BOARD_LINKS\.live\.label/);
+  assert.equal(storefront.includes("/pos/scoreboard"), false);
+  assert.equal(storefront.includes("計分板 / 計時"), false);
 });
 
 test("live board links keep a test sandbox separate from an event", () => {

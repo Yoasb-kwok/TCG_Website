@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { formatDate, formatPrice } from "@/lib/format";
+import { STAFF_BOARD_LINKS } from "@/lib/tournament-board";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,6 +80,12 @@ export default function AdminTournamentsPage() {
           <p className="mt-1 text-sm text-muted-foreground">賽事管理同報名名單。</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={STAFF_BOARD_LINKS.live.href}
+            className="inline-flex h-8 items-center px-2 text-sm font-semibold text-foreground"
+          >
+            {STAFF_BOARD_LINKS.live.label}
+          </Link>
           <Button
             onClick={() => setShowForm(!showForm)}
             className="bg-primary text-primary-foreground hover:bg-primary/90"

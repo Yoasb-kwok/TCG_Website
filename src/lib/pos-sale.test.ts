@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSale } from "./pos-ledger";
-import { prepareSale, saleTotal } from "./pos-shared";
+import { PAYMENT_LABELS, prepareSale, saleTotal } from "./pos-shared";
 
 const booster = {
   name: "SV151 booster",
@@ -25,6 +25,15 @@ test("prepareSale accepts cash and PayMe for a scanned booster", () => {
     assert.equal(result.sale.items[0]?.unitPrice, 55);
     assert.equal(saleTotal(result.sale), 55);
   }
+});
+
+test("prepareSale records Alipay the same way as the other manual tenders", () => {
+  const result = prepareSale({ paymentMethod: "ALIPAY", items: [booster] });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.sale.paymentMethod, "ALIPAY");
+  assert.equal(PAYMENT_LABELS.ALIPAY, "Alipay");
+  assert.equal(saleTotal(result.sale), 55);
 });
 
 test("prepareSale rejects an unknown payment method and an empty cart", () => {
