@@ -17,11 +17,13 @@ import { FilterPanel } from "@/components/marketplace/filter-panel";
 import { GameLineNav } from "@/components/marketplace/game-line-nav";
 import { ProductsLoading } from "@/components/marketplace/products-loading";
 import { CatalogProductCard, CatalogProductRow } from "@/components/marketplace/catalog-product-card";
+import { SingleGroupList } from "@/components/marketplace/single-group-list";
 import { CatalogViewToggle, CategorySearch } from "@/components/marketplace/catalog-toolbar";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
 import { catalogGame } from "@/lib/games";
 import { productIsOutOfStock } from "@/lib/phase2/storefront-copy";
+import { groupStorefrontSingles, isSinglesListing } from "@/lib/single-groups";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
 import {
   STOREFRONT_SORT_OPTIONS,
@@ -229,6 +231,10 @@ export function MarketplaceShell({
   const latestListing = visibleParams.get("listing") === "latest";
   const catalogView = visibleParams.get("view") === "list" ? "list" : "grid";
   const hasCategory = Boolean(categoryCaption || game || latestListing);
+  const singleGroups =
+    shown && isSinglesListing({ types: activeFilters.types })
+      ? groupStorefrontSingles(listedProducts, shown.seriesNames)
+      : null;
 
   const setCatalogView = (next: "grid" | "list") => {
     const params = new URLSearchParams(browserProductsQuery(routerQuery));
@@ -367,7 +373,9 @@ export function MarketplaceShell({
                 </p>
               ) : (
                 <>
-                  {catalogView === "list" ? (
+                  {singleGroups ? (
+                    <SingleGroupList groups={singleGroups} view={catalogView} />
+                  ) : catalogView === "list" ? (
                     <div className="flex flex-col gap-2">
                       {listedProducts.map((product) => (
                         <CatalogProductRow key={product.id} product={product} />

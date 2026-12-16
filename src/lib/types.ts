@@ -39,6 +39,13 @@ export interface ProductWithVariants {
   rarity: string | null;
   setCode?: string | null;
   rarityTier?: string | null;
+  /**
+   * 資料庫裡的系列與稀有度，尚未套用卡名或 SKU 推斷。
+   * 單卡 Moon Road 分組只讀這三欄。
+   */
+  storedSetCode?: string | null;
+  storedRarity?: string | null;
+  storedRarityTier?: string | null;
   cardCategory?: string | null;
   pokemonType: string | null;
   language: string;
@@ -85,6 +92,11 @@ export interface ProductsResponse {
     cards: CatalogSearchHit[];
     total: number;
   };
+  /**
+   * 單卡列表這一頁用到的系列名稱，鍵是商品上的系列代碼。
+   * 只在單卡列表出現。
+   */
+  seriesNames?: Record<string, string>;
 }
 
 export type ProductSort =
