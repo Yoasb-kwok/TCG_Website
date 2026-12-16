@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { centsToHkd, hkdToCents } from "@/lib/phase2/money";
+import type { PaymentMethod } from "@/lib/pos-shared";
 import { databaseUnavailable, type ApiFailure } from "@/lib/http-json";
 import { InventoryAbort, isMissingInventoryTable, outboundInTransaction } from "@/lib/inventory/store";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
@@ -52,7 +53,7 @@ type OrderRow = Awaited<ReturnType<Db["posSpecialOrder"]["findFirstOrThrow"]>> &
   payments: {
     id: string;
     purpose: "DEPOSIT" | "BALANCE";
-    method: "CASH" | "PAYME" | "FPS" | "CARD";
+    method: PaymentMethod;
     amount: number;
     note: string;
     createdAt: Date;

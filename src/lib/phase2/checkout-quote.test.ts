@@ -17,6 +17,7 @@ const card = {
 test("omitted payment method stays on Stripe and still disables managed payments", () => {
   assert.deepEqual(resolvePaymentMethod(undefined), { ok: true, method: "STRIPE" });
   assert.deepEqual(resolvePaymentMethod("fps"), { ok: true, method: "TRANSFER" });
+  assert.equal(resolvePaymentMethod("ALIPAY").ok, false);
   const quoted = quoteCheckout({
     lines: [card],
     shippingMethod: "PREPAID",

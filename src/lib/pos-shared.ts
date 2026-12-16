@@ -1,4 +1,4 @@
-export const PAYMENT_METHODS = ["CASH", "PAYME", "FPS", "CARD"] as const;
+export const PAYMENT_METHODS = ["CASH", "PAYME", "FPS", "CARD", "ALIPAY"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const EXPENSE_CATEGORIES = ["GOODS", "RENT", "WAGES", "SUPPLIES", "UTILITIES", "OTHER"] as const;
@@ -9,6 +9,7 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   PAYME: "PayMe",
   FPS: "轉數快",
   CARD: "信用卡",
+  ALIPAY: "Alipay",
 };
 
 export const EXPENSE_LABELS: Record<ExpenseCategory, string> = {
