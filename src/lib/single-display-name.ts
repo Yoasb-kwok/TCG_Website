@@ -8,7 +8,35 @@ import { cardCategoryDisplayLabel } from "@/lib/card-category";
 
 const SERIES_TOKEN = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 const CARD_NUMBER_TOKEN = /^\d{1,4}(?:\/\d{1,4})?$/;
-const RARITY_TOKEN = /^[A-Za-z][A-Za-z0-9]{0,11}$/;
+/**
+ * 印在卡名最後、而且本身就是稀有度代碼的片段。
+ * ex、VMAX 這類卡名用字不在這裡，中文卡名也不會對上。
+ */
+const PRINTED_RARITY = new Set([
+  "c",
+  "u",
+  "r",
+  "rr",
+  "rrr",
+  "sr",
+  "sar",
+  "ar",
+  "ur",
+  "hr",
+  "chr",
+  "csr",
+  "mur",
+  "ace",
+  "ssr",
+  "s",
+  "a",
+  "k",
+  "h",
+  "p",
+  "tr",
+  "pr",
+  "r_shiny",
+]);
 
 export interface SingleNameSource {
   type: string;
@@ -24,32 +52,53 @@ function same(stored: string | null | undefined, token: string): boolean {
   return (stored ?? "").trim().toLowerCase() === token.trim().toLowerCase();
 }
 
-/** 儲存名是「系列 卡號 名字 稀有度」才拆開。對不上就保持原名。 */
+/** rarityTier 優先，否則用 rarity。兩欄都空就沒有可顯示的稀有度。 */
+export function storedRarityPiece(source: SingleNameSource): string {
+  const tier = source.rarityTier?.trim() ?? "";
+  if (tier) return tier;
+  return source.rarity?.trim() ?? "";
+}
+
+function printedRarityToken(token: string): boolean {
+  return PRINTED_RARITY.has(token.trim().toLowerCase());
+}
+
+/**
+ * 儲存名是「系列 卡號 名字」或「系列 卡號 名字 稀有度」才拆開。
+ * 名字可以含空格。最後一段只有在它是稀有度代碼時才當稀有度，中文卡名不會被拆走。
+ */
 export function parseStoredSingleName(
   source: SingleNameSource,
 ): { series: string; cardName: string; rarity: string } | null {
   if (source.type !== "SINGLE") return null;
   const name = source.name.trim().replace(/\s+/g, " ");
   const parts = name.split(" ");
-  if (parts.length < 4) return null;
+  if (parts.length < 3) return null;
 
   const series = parts[0] ?? "";
   const number = parts[1] ?? "";
-  const rarity = parts[parts.length - 1] ?? "";
-  const cardName = parts.slice(2, -1).join(" ").trim();
-  if (!series || !number || !rarity || !cardName) return null;
+  const rest = parts.slice(2);
+  if (!series || !number || rest.length === 0) return null;
   if (!SERIES_TOKEN.test(series)) return null;
   const numberMatchesStored = Boolean(source.cardNumber?.trim()) && same(source.cardNumber, number);
   if (!CARD_NUMBER_TOKEN.test(number) && !numberMatchesStored) return null;
-  const rarityMatchesStored = same(source.rarity, rarity) || same(source.rarityTier, rarity);
-  if (!RARITY_TOKEN.test(rarity) && !rarityMatchesStored) return null;
-
   if (source.setCode?.trim() && !same(source.setCode, series) && !same(source.cardSet, series)) {
     return null;
   }
   if (source.cardNumber?.trim() && !same(source.cardNumber, number)) return null;
-  const storedRarity = source.rarity?.trim() || source.rarityTier?.trim();
-  if (storedRarity && !same(source.rarity, rarity) && !same(source.rarityTier, rarity)) return null;
+
+  const last = rest[rest.length - 1] ?? "";
+  const stored = storedRarityPiece(source);
+  const lastMatchesStored = Boolean(stored) && same(stored, last);
+  const lastIsPrintedRarity = printedRarityToken(last);
+
+  if (lastIsPrintedRarity && stored && !lastMatchesStored) return null;
+
+  const trailingRarity = lastMatchesStored || (lastIsPrintedRarity && !stored);
+  const rarity = trailingRarity ? stored || last : stored;
+  const nameParts = trailingRarity ? rest.slice(0, -1) : rest;
+  const cardName = nameParts.join(" ").trim();
+  if (!cardName) return null;
 
   return { series, cardName, rarity };
 }

@@ -121,4 +121,99 @@ describe("single card display name", () => {
     );
     assert.equal(singleCardDisplayName({ ...bulb, rarity: "SAR", rarityTier: "SAR" }), bulb.name);
   });
+
+  it("drops the card number from 系列 卡號 名字 稀有度 and does not repeat the rarity", () => {
+    const shown = singleCardDisplayName({
+      type: "SINGLE",
+      name: "M2 007/080 樂天河童 U",
+      setCode: "M2",
+      cardNumber: "007/080",
+      rarity: "U",
+      rarityTier: "U",
+    });
+    assert.equal(shown, "M2 樂天河童 U");
+    assert.equal(shown.includes("007/080"), false);
+    assert.equal(shown.endsWith("U U"), false);
+  });
+
+  it("appends a stored rarity when the name is only 系列 卡號 名字, and omits a blank rarity", () => {
+    const base = {
+      type: "SINGLE",
+      name: "S8a 001/028 皮卡丘",
+      setCode: "S8a",
+      cardNumber: "001/028",
+    };
+    assert.equal(
+      singleCardDisplayName({ ...base, rarity: "C", rarityTier: "C" }),
+      "S8a 皮卡丘 C",
+    );
+    assert.equal(
+      singleCardDisplayName({ ...base, rarity: null, rarityTier: null }),
+      "S8a 皮卡丘",
+    );
+    assert.equal(
+      singleCardDisplayName({ ...base, rarity: "C", rarityTier: "  " }).includes("001/028"),
+      false,
+    );
+  });
+
+  it("keeps a spaced card name and does not treat the last Chinese word as rarity", () => {
+    assert.equal(
+      singleCardDisplayName({
+        type: "SINGLE",
+        name: "M6a 002/103 阿羅拉 椰蛋樹",
+        setCode: "M6a",
+        cardNumber: "002/103",
+        rarity: "U",
+        rarityTier: "U",
+      }),
+      "M6a 阿羅拉 椰蛋樹 U",
+    );
+    assert.equal(
+      singleCardDisplayName({
+        type: "SINGLE",
+        name: "M2a 105/193 伽勒爾 蛇紋熊",
+        setCode: "M2a",
+        cardNumber: "105/193",
+        rarity: null,
+        rarityTier: null,
+      }),
+      "M2a 伽勒爾 蛇紋熊",
+    );
+    assert.equal(
+      singleCardDisplayName({
+        type: "SINGLE",
+        name: "SV6 015/101 厄鬼椪 碧草面具",
+        setCode: "SV6",
+        cardNumber: "015/101",
+        rarityTier: "SAR",
+        rarity: "SAR",
+      }),
+      "SV6 厄鬼椪 碧草面具 SAR",
+    );
+  });
+
+  it("leaves accessory and odd names unchanged", () => {
+    assert.equal(
+      singleCardDisplayName({
+        type: "ACCESSORY",
+        name: "桌墊",
+        setCode: null,
+        cardNumber: null,
+        rarity: null,
+      }),
+      "桌墊",
+    );
+    assert.equal(
+      singleCardDisplayName({
+        type: "SINGLE",
+        name: "夜間擔架UR",
+        setCode: null,
+        cardNumber: null,
+        rarity: "UR",
+        rarityTier: "UR",
+      }),
+      "夜間擔架UR",
+    );
+  });
 });
