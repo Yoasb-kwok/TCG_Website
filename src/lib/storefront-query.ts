@@ -1,5 +1,6 @@
-import type { ProductSort, ProductType, ProductsResponse } from "@/lib/types";
 import type { ProductFilters } from "@/lib/products";
+import { isSinglesListing } from "@/lib/single-groups";
+import type { ProductSort, ProductType, ProductsResponse } from "@/lib/types";
 
 export const STOREFRONT_PAGE_SIZE = 24;
 export const STOREFRONT_MAX_PRICE = 5000;
@@ -190,10 +191,25 @@ function appendAll(params: URLSearchParams, key: string, values: string[]) {
 }
 
 /**
+ * Price floor for the catalog request.
+ * The slider starts at 0, which means the visitor did not set a minimum.
+ * Singles listings then omit the floor, so a card with price 0 still appears
+ * and keeps the 未定價 label. It does not become purchasable.
+ * Every other listing still uses 1, including 飲品／零食.
+ * A floor the visitor actually raises is sent for every listing.
+ */
+export function storefrontMinPrice(filters: FilterState): number | undefined {
+  if (filters.priceRange[0] > 0) return filters.priceRange[0];
+  if (isSinglesListing({ types: filters.types })) return undefined;
+  return 1;
+}
+
+/**
  * Query string the storefront sends to the catalog.
  * Category fields come from the panel. Seed that panel from the URL
  * with filtersFromSearchParams so a menu link still applies on first paint.
  * Search and game stay on the URL.
+ * 有現貨 is the only stock filter. It is off until the visitor checks it.
  */
 export function storefrontRequestParams(
   url: SearchListReader,
@@ -205,10 +221,8 @@ export function storefrontRequestParams(
   params.set("pageSize", String(STOREFRONT_PAGE_SIZE));
 
   if (filters.inStock) params.set("inStock", "true");
-  params.set(
-    "minPrice",
-    String(filters.priceRange[0] > 0 ? filters.priceRange[0] : 1),
-  );
+  const minPrice = storefrontMinPrice(filters);
+  if (minPrice !== undefined) params.set("minPrice", String(minPrice));
   if (filters.priceRange[1] < STOREFRONT_MAX_PRICE) {
     params.set("maxPrice", String(filters.priceRange[1]));
   }

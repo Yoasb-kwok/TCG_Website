@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getProducts } from "./products";
+import { DEMO_PRODUCTS } from "./demo-products";
+import { getProducts, listingVariantWhere } from "./products";
 import {
   DEFAULT_STOREFRONT_FILTERS,
   applyCategoryFilters,
@@ -11,6 +12,8 @@ import {
   recordToURLSearchParams,
   sameQueryString,
   searchParamsWithFilters,
+  STOREFRONT_MAX_PRICE,
+  storefrontMinPrice,
   storefrontProductsHref,
   storefrontRequestParams,
 } from "./storefront-query";
@@ -52,6 +55,53 @@ describe("storefront catalog query", () => {
     assert.equal(params.has("type"), false);
     assert.equal(params.has("language"), false);
     assert.equal(params.get("minPrice"), "1");
+  });
+
+  it("keeps unpriced and out-of-stock singles on a singles listing", () => {
+    const params = requestFor("type=SINGLE&setCode=M1L");
+    assert.equal(params.has("minPrice"), false);
+    assert.equal(params.has("inStock"), false);
+    assert.equal(storefrontMinPrice(filtersFromSearchParams(new URLSearchParams("type=SINGLE&setCode=M1L"))), undefined);
+    const parsed = productFiltersFromSearchParams(params);
+    assert.equal(parsed.minPrice, undefined);
+    assert.equal(parsed.inStock, false);
+    assert.equal(parsed.type, "SINGLE");
+    assert.deepEqual(parsed.setCodes, ["M1L"]);
+    assert.equal(listingVariantWhere(parsed), undefined);
+    assert.deepEqual(listingVariantWhere({ minPrice: 1 }), { price: { gte: 1 } });
+
+    const stocked = requestFor("type=SINGLE&setCode=M1L", {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE"],
+      setCodes: ["M1L"],
+      inStock: true,
+    });
+    assert.equal(stocked.get("inStock"), "true");
+    assert.equal(stocked.has("minPrice"), false);
+    assert.deepEqual(listingVariantWhere(productFiltersFromSearchParams(stocked)), { stock: { gt: 0 } });
+  });
+
+  it("still applies a price floor the visitor raises on a singles listing", () => {
+    const params = requestFor("type=SINGLE&setCode=M1L", {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE"],
+      setCodes: ["M1L"],
+      priceRange: [10, STOREFRONT_MAX_PRICE],
+    });
+    assert.equal(params.get("minPrice"), "10");
+    assert.equal(productFiltersFromSearchParams(params).minPrice, 10);
+  });
+
+  it("still hides a zero price outside a singles-only listing", () => {
+    assert.equal(requestFor("type=FOOD_BEVERAGE").get("minPrice"), "1");
+    assert.equal(requestFor("type=SEALED_BOX").get("minPrice"), "1");
+    assert.equal(requestFor("").get("minPrice"), "1");
+    const mixed = requestFor("", {
+      ...DEFAULT_STOREFRONT_FILTERS,
+      types: ["SINGLE", "FOOD_BEVERAGE"],
+    });
+    assert.equal(mixed.get("minPrice"), "1");
+    assert.equal(storefrontMinPrice({ ...DEFAULT_STOREFRONT_FILTERS, types: ["FOOD_BEVERAGE"] }), 1);
   });
 
   it("rewrites the address bar when a category checkbox is cleared", () => {
@@ -101,6 +151,19 @@ describe("storefront catalog query", () => {
     assert.equal(catalogForRequest(loaded, sealed)?.products[0]?.slug, "sv151-etb");
     assert.equal(catalogForRequest(loaded, singles), null);
     assert.equal(catalogForRequest(null, singles), null);
+  });
+
+  it("returns every demo single when the singles listing has no price floor", async () => {
+    const params = requestFor("type=SINGLE");
+    const filters = productFiltersFromSearchParams(params);
+    assert.equal(filters.minPrice, undefined);
+    const data = await getProducts(filters);
+    const singles = DEMO_PRODUCTS.filter((product) => product.type === "SINGLE");
+    assert.equal(data.total, singles.length);
+    assert.deepEqual(
+      data.products.map((product) => product.slug).sort(),
+      singles.map((product) => product.slug).sort(),
+    );
   });
 
   it("returns only the sealed box for the sealed browse URL", async () => {
