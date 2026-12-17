@@ -4,10 +4,12 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip, catalogHitName } from "@/components/catalog/catalog-hit-strip";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { PosShell } from "@/components/pos/pos-nav";
+import styles from "@/components/pos/pos-sell.module.css";
+import { PosShelfFilters } from "@/components/pos/pos-shelf-filters";
 import {
   posBlackBtn,
-  posChip,
   posGhostBtn,
   posInput,
   posLavenderBtn,
@@ -21,11 +23,10 @@ import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
 import { formatPrice, formatStaffMoney } from "@/lib/format";
 import { CatalogBuybackOffer } from "@/components/pos/catalog-buyback-offer";
 import { buybackDayTotal, buybackPriceCopy } from "@/lib/pos-buyback";
+import { posShelfNeedsFullList } from "@/lib/pos-catalog-filter";
 import type { Buyback } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductWithVariants } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
-import { SET_SERIES_CODES } from "@/lib/card-taxonomy";
 
 const fieldClass = posInput;
 
@@ -51,21 +52,10 @@ function successCopy(data: BuybackResponse) {
 }
 
 export function PosBuyback() {
-  const { labelFor, options } = usePublicTaxonomy();
-  const taxonomySeries = options("SET_CODE").filter((item) => item.active);
-  const series = [
-    ...SET_SERIES_CODES.map((item) => {
-      const custom = taxonomySeries.find((entry) => entry.value === item.value);
-      return { value: item.value, label: custom?.label ?? item.label };
-    }),
-    ...taxonomySeries
-      .filter((item) => !SET_SERIES_CODES.some((entry) => entry.value === item.value))
-      .map((item) => ({ value: item.value, label: item.label })),
-  ];
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("");
   const [setCode, setSetCode] = useState("");
-  const [rarity, setRarity] = useState("");
-  const [language, setLanguage] = useState("");
+  const [rarityTier, setRarityTier] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [complete, setComplete] = useState(true);
@@ -86,6 +76,7 @@ export function PosBuyback() {
   const [pending, setPending] = useState(false);
 
   const searching = query.trim().length > 0;
+  const needsFullList = posShelfNeedsFullList({ search: query, type: kind, setCode, rarityTier });
 
   const loadBuybacks = async () => {
     const res = await fetch("/api/pos/buyback");
@@ -119,15 +110,20 @@ export function PosBuyback() {
     const handle = window.setTimeout(() => {
       const run = async () => {
         const data = await fetchCatalogProducts(
-          { search: query, setCodes: setCode ? [setCode] : undefined },
-          searching || setCode ? { all: true } : { page, pageSize: 48 },
+          {
+            search: query,
+            type: kind || undefined,
+            setCodes: setCode ? [setCode] : undefined,
+            rarityTiers: rarityTier ? [rarityTier] : undefined,
+          },
+          needsFullList ? { all: true } : { page, pageSize: 48 },
         );
         if (cancelled) return;
-        setProducts((current) => (searching || setCode || page === 1 ? data.products : [...current, ...data.products]));
+        setProducts((current) => (needsFullList || page === 1 ? data.products : [...current, ...data.products]));
         setCatalogCards(searching ? data.catalogCards : []);
         setCatalogTotal(searching ? data.catalogTotal : 0);
         setTotal(data.total);
-        setComplete(searching || setCode ? data.complete : page >= data.totalPages);
+        setComplete(needsFullList ? data.complete : page >= data.totalPages);
       };
       run().catch(() => {
         if (cancelled) return;
@@ -142,7 +138,7 @@ export function PosBuyback() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, page, refreshKey, setCode]);
+  }, [query, searching, page, refreshKey, setCode, kind, rarityTier, needsFullList]);
 
   const selectedProduct = selection?.kind === "variant" ? selection.product : null;
   const selectedVariant =
@@ -249,18 +245,7 @@ export function PosBuyback() {
     }
   };
 
-  const matchesLanguage = (value: string) => {
-    if (!language) return true;
-    const text = value.toLowerCase();
-    if (language === "zh") return text.startsWith("zh") || text.includes("中");
-    if (language === "ja") return text.startsWith("ja") || text.includes("日");
-    return true;
-  };
-  const rarities = [...new Set(products.map((product) => product.rarityTier || product.rarity).filter(Boolean))] as string[];
-  const rows = products
-    .filter((product) => matchesLanguage(product.language))
-    .filter((product) => !rarity || (product.rarityTier || product.rarity) === rarity)
-    .flatMap((product) => product.variants.map((item) => ({ product, item })));
+  const shelf = products.filter((product) => product.variants.length > 0);
   const catalogCard = selection?.kind === "catalog" ? selection.card : null;
   const selectionName = selectedProduct?.name ?? (catalogCard ? catalogHitName(catalogCard) : "");
   const activeBuys = buybacks.filter((row) => !row.voided);
@@ -295,41 +280,26 @@ export function PosBuyback() {
               />
               <BarcodeScanButton label="掃描卡牌" className={cn(posLavenderBtn, "w-[140px] border-0")} onDetect={(code) => void scanIntoBuyback(code)} />
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => { setSetCode(""); setPage(1); }} className={posChip(setCode === "")}>
-                全部系列
-              </button>
-              {series.slice(0, 8).map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  onClick={() => {
-                    setSetCode((current) => (current === item.value ? "" : item.value));
-                    setPage(1);
-                  }}
-                  className={posChip(setCode === item.value)}
-                >
-                  {item.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => setRarity("")} className={posChip(rarity === "")}>
-                全部稀有度
-              </button>
-              {rarities.slice(0, 6).map((item) => (
-                <button key={item} type="button" onClick={() => setRarity((current) => (current === item ? "" : item))} className={posChip(rarity === item)}>
-                  {labelFor("RARITY", item)}
-                </button>
-              ))}
-              <button type="button" onClick={() => setLanguage((current) => (current === "zh" ? "" : "zh"))} className={posChip(language === "zh")}>
-                中文
-              </button>
-              <button type="button" onClick={() => setLanguage((current) => (current === "ja" ? "" : "ja"))} className={posChip(language === "ja")}>
-                日文
-              </button>
-            </div>
+            <PosShelfFilters
+              kind={kind}
+              setCode={setCode}
+              rarityTier={rarityTier}
+              onKind={(value) => {
+                setKind(value);
+                setPage(1);
+              }}
+              onSetCode={(value) => {
+                setSetCode(value);
+                setPage(1);
+              }}
+              onRarityTier={(value) => {
+                setRarityTier(value);
+                setPage(1);
+              }}
+            />
             <p className="text-[13px] text-[#706c68]">
-              {searching ? `找到 ${rows.length} 件已上架` : `顯示 ${products.length} / ${total}`}
-              {searching && !complete ? "（結果太多，請再縮小關鍵字）" : ""}
+              {needsFullList ? `找到 ${shelf.length} 件已上架` : `顯示 ${shelf.length} / ${total}`}
+              {!complete && needsFullList ? "（結果太多，請再選系列或縮小關鍵字）" : ""}
             </p>
             {searching && (
               <CatalogHitStrip
@@ -339,45 +309,50 @@ export function PosBuyback() {
                 onPick={chooseCatalog}
               />
             )}
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {rows.map(({ product, item }, index) => {
+            <ul className={styles.shelf}>
+              {shelf.map((product, index) => {
+                const fallback = product.variants.find((item) => item.stock > 0) ?? product.variants[0];
+                const active = selection?.kind === "variant" && selection.product.id === product.id;
+                const item =
+                  active && selectedVariant && selectedProduct?.id === product.id ? selectedVariant : fallback;
+                if (!item) return null;
                 const image = product.images[0];
-                const active = selection?.kind === "variant" && selection.variantId === item.id;
-                const offer = item.buybackPrice && item.buybackPrice > 0 ? `建議收購 ${formatPrice(item.buybackPrice)}` : "建議收購未設定";
+                const stock = product.variants.reduce((sum, entry) => sum + entry.stock, 0);
+                const offer =
+                  item.buybackPrice && item.buybackPrice > 0
+                    ? `建議 ${formatPrice(item.buybackPrice)}`
+                    : "收購未設定";
+                const meta = [product.setCode, product.rarityTier || product.rarity || product.cardNumber, `庫存 ${stock}`]
+                  .filter(Boolean)
+                  .join(" · ");
                 return (
-                  <li key={item.id}>
+                  <li key={product.id} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => chooseVariant(product, item.id)}
                       className={cn(
-                        "flex h-full w-full flex-col gap-2 rounded-[20px] border p-4 text-left shadow-[0_10px_14px_rgba(74,44,22,0.1)]",
+                        "flex h-full w-full min-w-0 flex-col gap-1.5 rounded-[20px] border p-2.5 text-left shadow-[0_10px_14px_rgba(74,44,22,0.1)]",
                         active ? "border-[#171514]" : "border-[rgba(222,214,203,0.7)]",
                       )}
                       style={{ backgroundColor: posPastel(index) }}
                     >
-                      <span className="relative flex h-[118px] items-center justify-center overflow-hidden rounded-[14px] bg-[#faf8f3]">
-                        {image ? (
-                          <Image src={image.url} alt="" fill className="object-contain p-2" sizes="236px" unoptimized />
-                        ) : (
-                          <span className="text-[26px] font-bold text-[#706c68]">TCG</span>
-                        )}
+                      <span className={cn(styles.art, "relative block overflow-hidden rounded-[10px] bg-[#faf8f3]")}>
+                        <SafeProductImage src={image?.url} alt="" fill className="object-contain p-1" sizes="120px" />
                       </span>
-                      <span className="line-clamp-2 text-[15px] font-bold">{product.name}</span>
-                      <span className="text-[13px] text-[#706c68]">
-                        {[product.setCode, product.cardNumber, item.condition].filter(Boolean).join(" · ")}
-                      </span>
-                      <span className="text-[15px] font-bold">{offer}</span>
+                      <span className="line-clamp-2 text-[12px] font-bold leading-snug text-[#171514]">{product.name}</span>
+                      <span className="line-clamp-1 text-[11px] leading-snug text-[#706c68]">{meta}</span>
+                      <span className="mt-auto pt-0.5 text-[13px] font-bold leading-snug text-[#171514]">{offer}</span>
                     </button>
                   </li>
                 );
               })}
-              {rows.length === 0 && (
-                <li className="text-[14px] text-[#706c68] sm:col-span-2 xl:col-span-3">
+              {shelf.length === 0 && (
+                <li className="col-span-full px-2 py-8 text-[14px] text-[#706c68]">
                   {searching ? "沒有已上架貨品。可以揀上面的卡表。" : "未有上架貨品。搜尋卡名或卡號就可以從卡表收卡。"}
                 </li>
               )}
             </ul>
-            {!searching && !setCode && !complete && (
+            {!needsFullList && !complete && (
               <button type="button" onClick={() => setPage((current) => current + 1)} className={posGhostBtn}>
                 載入更多
               </button>

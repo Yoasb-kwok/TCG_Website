@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip } from "@/components/catalog/catalog-hit-strip";
 import { PosShell } from "@/components/pos/pos-nav";
+import { usePosTaxonomyChoices } from "@/components/pos/pos-shelf-filters";
 import {
   downloadCsv,
   posBlackBtn,
-  posChip,
   posGhostBtn,
   posInput,
   posKindLabel,
@@ -16,9 +16,9 @@ import {
   posTitle,
   posWhen,
 } from "@/components/pos/pos-ui";
-import { SET_SERIES_CODES } from "@/lib/card-taxonomy";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
+import { inventoryListReady, inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
 import { formatPrice } from "@/lib/format";
 import type { Receipt } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductSort, ProductWithVariants } from "@/lib/types";
@@ -64,21 +64,13 @@ function stockStatus(stock: number, price: number) {
 }
 
 export function PosReceiving() {
-  const { labelFor, options } = usePublicTaxonomy();
-  const taxonomySeries = options("SET_CODE").filter((item) => item.active);
-  const series = [
-    ...SET_SERIES_CODES.map((item) => {
-      const custom = taxonomySeries.find((entry) => entry.value === item.value);
-      return { value: item.value, label: custom?.label ?? item.label };
-    }),
-    ...taxonomySeries
-      .filter((item) => !SET_SERIES_CODES.some((entry) => entry.value === item.value))
-      .map((item) => ({ value: item.value, label: item.label })),
-  ];
+  const { labelFor } = usePublicTaxonomy();
+  const { series, rarities } = usePosTaxonomyChoices();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ProductSort>("newest");
   const [kind, setKind] = useState("");
-  const [setCodes, setSetCodes] = useState<string[]>([]);
+  const [setCode, setSetCode] = useState("");
+  const [rarityTier, setRarityTier] = useState("");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -101,13 +93,37 @@ export function PosReceiving() {
   const quantityRef = useRef<HTMLInputElement>(null);
 
   const searching = query.trim().length > 0;
-  const needsFullList =
-    searching ||
-    kind !== "" ||
-    setCodes.length > 0 ||
-    stockFilter !== "all" ||
-    sort === "priceAsc" ||
-    sort === "priceDesc";
+  const listReady = inventoryListReady({ search: query, type: kind, setCode, rarityTier });
+  const needsFullList = inventoryNeedsFullList({
+    search: query,
+    type: kind,
+    setCode,
+    rarityTier,
+    stock: stockFilter,
+  });
+
+  const clearShelf = () => {
+    setProducts([]);
+    setCatalogCards([]);
+    setCatalogTotal(0);
+    setTotal(0);
+    setComplete(true);
+  };
+
+  const narrow = (patch: { query?: string; kind?: string; setCode?: string; rarityTier?: string }) => {
+    const next = {
+      search: patch.query ?? query,
+      type: patch.kind ?? kind,
+      setCode: patch.setCode ?? setCode,
+      rarityTier: patch.rarityTier ?? rarityTier,
+    };
+    if (patch.query !== undefined) setQuery(patch.query);
+    if (patch.kind !== undefined) setKind(patch.kind);
+    if (patch.setCode !== undefined) setSetCode(patch.setCode);
+    if (patch.rarityTier !== undefined) setRarityTier(patch.rarityTier);
+    setPage(1);
+    if (!inventoryListReady(next)) clearShelf();
+  };
 
   const loadReceipts = async () => {
     const res = await fetch("/api/pos/receipts");
@@ -120,6 +136,7 @@ export function PosReceiving() {
   }, []);
 
   useEffect(() => {
+    if (!listReady) return;
     let cancelled = false;
     const handle = window.setTimeout(() => {
       const run = async () => {
@@ -127,7 +144,8 @@ export function PosReceiving() {
           {
             search: query,
             type: kind || undefined,
-            setCodes,
+            setCodes: setCode ? [setCode] : undefined,
+            rarityTiers: rarityTier ? [rarityTier] : undefined,
             sort,
           },
           needsFullList ? { all: true } : { page, pageSize: 48 },
@@ -154,7 +172,7 @@ export function PosReceiving() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, sort, kind, setCodes, page, needsFullList, refreshKey]);
+  }, [query, searching, sort, kind, setCode, rarityTier, page, listReady, needsFullList, refreshKey]);
 
   const selected =
     products.find((product) => product.variants.some((entry) => entry.id === selectedVariantId)) ?? null;
@@ -267,14 +285,7 @@ export function PosReceiving() {
     }
   };
 
-  const toggleSet = (value: string) => {
-    setPage(1);
-    setSetCodes((current) =>
-      current.includes(value) ? current.filter((code) => code !== value) : [...current, value],
-    );
-  };
-
-  const rows = products
+  const rows = (listReady ? products : [])
     .flatMap((product) =>
       product.variants
         .filter((item) => matchesStock(item.stock, item.price, stockFilter))
@@ -305,7 +316,7 @@ export function PosReceiving() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className={posTitle}>倉存</h1>
-            <p className={posSub}>搜尋商品、收貨入庫並查看最近收貨紀錄。</p>
+            <p className={posSub}>先用類型、系列或稀有度收窄，再收貨入庫。不會一次列出全部貨品。</p>
           </div>
           <BarcodeScanButton label="開始掃描" className={cn(posBlackBtn, "w-[160px] border-0")} onDetect={(code) => void scanIntoReceiving(code)} />
         </div>
@@ -315,10 +326,7 @@ export function PosReceiving() {
             <div className="flex flex-wrap items-center gap-3">
               <input
                 value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
+                onChange={(event) => narrow({ query: event.target.value })}
                 placeholder="搜尋商品、卡號或條碼"
                 aria-label="搜尋倉存"
                 className={cn(fieldClass, "min-w-[240px] max-w-[480px] flex-1")}
@@ -332,7 +340,7 @@ export function PosReceiving() {
                 }}
                 className={posSelectClass()}
               >
-                <option value="newest">最新更新</option>
+                <option value="newest">最新上架</option>
                 <option value="setCode">系列編號</option>
                 <option value="rarityTier">稀有度</option>
                 <option value="priceAsc">價格由低至高</option>
@@ -341,15 +349,38 @@ export function PosReceiving() {
               <select
                 value={kind}
                 aria-label="類型"
-                onChange={(event) => {
-                  setKind(event.target.value);
-                  setPage(1);
-                }}
+                onChange={(event) => narrow({ kind: event.target.value })}
                 className={posSelectClass()}
               >
                 {KINDS.map((item) => (
                   <option key={item.value || "all-kind"} value={item.value}>
                     {item.value ? posKindLabel(item.value, item.label) : "全部類型"}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="系列編號"
+                value={setCode}
+                onChange={(event) => narrow({ setCode: event.target.value })}
+                className={posSelectClass()}
+              >
+                <option value="">全部系列編號</option>
+                {series.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="稀有度"
+                value={rarityTier}
+                onChange={(event) => narrow({ rarityTier: event.target.value })}
+                className={posSelectClass()}
+              >
+                <option value="">全部稀有度</option>
+                {rarities.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
                   </option>
                 ))}
               </select>
@@ -368,32 +399,17 @@ export function PosReceiving() {
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={exportRows} className={posGhostBtn}>
+              <button type="button" onClick={exportRows} className={posGhostBtn} disabled={!listReady}>
                 匯出倉存
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSetCodes([]);
-                  setPage(1);
-                }}
-                className={posChip(setCodes.length === 0)}
-              >
-                全部
-              </button>
-              {series.map((item) => (
-                <button key={item.value} type="button" onClick={() => toggleSet(item.value)} className={posChip(setCodes.includes(item.value))}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
             <p className="text-[13px] text-[#706c68]">
-              {searching || setCodes.length > 0 || kind || stockFilter !== "all"
-                ? `找到 ${rows.length} 件`
-                : `顯示 ${products.length} / ${total}`}
-              {!complete && needsFullList ? "（結果太多，請再縮小關鍵字）" : ""}
+              {listReady
+                ? needsFullList
+                  ? `找到 ${rows.length} 件`
+                  : `顯示 ${products.length} / ${total}`
+                : "請先選擇類型、系列編號、稀有度，或搜尋商品。庫存狀態要配合上面的篩選，不會單獨列出全部貨品。"}
+              {listReady && !complete && needsFullList ? "（結果太多，請再縮小系列或關鍵字）" : ""}
             </p>
             {searching && (
               <CatalogHitStrip cards={catalogCards} total={catalogTotal} hint="只供對名。入貨要揀已上架的 SKU 或條碼。" />
@@ -410,7 +426,8 @@ export function PosReceiving() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(({ product, item }) => {
+                  {listReady &&
+                    rows.map(({ product, item }) => {
                     const active = item.id === selectedVariantId;
                     const seriesLabel = product.setCode ? labelFor("SET_CODE", product.setCode) : "";
                     return (
@@ -432,17 +449,19 @@ export function PosReceiving() {
                       </tr>
                     );
                   })}
-                  {rows.length === 0 && (
+                  {(!listReady || rows.length === 0) && (
                     <tr>
                       <td colSpan={5} className="px-4 py-10 text-center text-[#706c68]">
-                        {products.length === 0 ? "未有上架貨品。請先在後台商品名單加入。" : "沒有符合條件的貨品"}
+                        {!listReady
+                          ? "尚未篩選。選好條件後才會列出貨品。"
+                          : "沒有符合條件的貨品"}
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
-            {!needsFullList && !complete && (
+            {listReady && !needsFullList && !complete && (
               <button type="button" onClick={() => setPage((current) => current + 1)} className={posGhostBtn}>
                 載入更多
               </button>

@@ -86,9 +86,20 @@ export function filterDemoCatalog(input: {
   search?: string;
   type?: string;
   inStock?: boolean;
+  setCode?: string;
+  rarityTier?: string;
 }): ProductWithVariants[] {
   let products: ProductWithVariants[] = DEMO_PRODUCTS;
   if (input.type) products = products.filter((product) => product.type === input.type);
+  if (input.setCode) {
+    const code = input.setCode.toLowerCase();
+    products = products.filter((product) => (product.setCode ?? "").toLowerCase() === code);
+  }
+  if (input.rarityTier) {
+    products = products.filter(
+      (product) => (product.rarityTier || product.rarity) === input.rarityTier,
+    );
+  }
   if (input.inStock) {
     products = products.filter((product) =>
       product.variants.some((variant) => variant.stock > 0 && variant.price > 0),
