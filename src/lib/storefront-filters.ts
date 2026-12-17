@@ -180,6 +180,22 @@ export function buildStorefrontFilterOptions(
   };
 }
 
+/**
+ * Sections open the first time the filter panel mounts. Price is always in the
+ * panel; the others render only when that group has choices.
+ */
+export function defaultOpenFilterSections(
+  options: Pick<StorefrontFilterOptions, "types" | "rarityTiers" | "pokemonTypes" | "languages">,
+): string[] {
+  return [
+    ...(options.types.length > 0 ? ["format"] : []),
+    ...(options.rarityTiers.length > 0 ? ["rarityTier"] : []),
+    "price",
+    ...(options.pokemonTypes.length > 0 ? ["ptype"] : []),
+    ...(options.languages.length > 0 ? ["language"] : []),
+  ];
+}
+
 /** Checking a series under 單卡 also selects 單卡, so OTHER does not pull in sealed stock. */
 export function selectStorefrontSetCode(
   state: { types: string[]; setCodes: string[] },

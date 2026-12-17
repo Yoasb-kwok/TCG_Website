@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildStorefrontFilterOptions,
+  defaultOpenFilterSections,
   selectStorefrontSetCode,
 } from "./storefront-filters";
 
@@ -100,6 +101,32 @@ describe("storefront filter options", () => {
       options.types.map((option) => option.value),
       ["SINGLE"],
     );
+  });
+
+  it("opens every filter section that the panel renders", () => {
+    const stocked = buildStorefrontFilterOptions({
+      types: LIVE_TYPES,
+      setCodes: ["M6aF"],
+      rarityTiers: ["UR"],
+      pokemonTypes: ["Fire"],
+      languages: ["en", "zh-HK"],
+    });
+    assert.deepEqual(defaultOpenFilterSections(stocked), [
+      "format",
+      "rarityTier",
+      "price",
+      "ptype",
+      "language",
+    ]);
+
+    const priceOnly = buildStorefrontFilterOptions({});
+    assert.deepEqual(defaultOpenFilterSections(priceOnly), ["price"]);
+
+    const singleLanguage = buildStorefrontFilterOptions({
+      types: ["SINGLE"],
+      languages: ["zh-HK"],
+    });
+    assert.deepEqual(defaultOpenFilterSections(singleLanguage), ["format", "price"]);
   });
 
   it("returns no accordions when the catalog has no facets", () => {
