@@ -13,6 +13,7 @@ import { Slider } from "@/components/ui/slider";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import {
   buildStorefrontFilterOptions,
+  defaultOpenFilterSections,
   selectStorefrontSetCode,
 } from "@/lib/storefront-filters";
 import {
@@ -110,10 +111,7 @@ export function FilterPanel({
     onChange({ ...filters, [key]: next });
   };
 
-  const openByDefault = [
-    ...(options.types.length ? ["format"] : []),
-    ...(!options.types.length ? ["price"] : []),
-  ];
+  const openByDefault = defaultOpenFilterSections(options);
 
   return (
     <aside className={cn("flex w-full flex-col gap-6 rounded-[16px] bg-white p-6 xl:w-[248px]", className)}>
