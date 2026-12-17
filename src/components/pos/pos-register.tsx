@@ -268,7 +268,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
       if (seq !== scanSeq.current) return;
       if (!match) {
         playPosCue("err");
-        setScanNote({ tone: "warn", text: "沒有完全相符嘅條碼、SKU 或卡號，請喺下面揀" });
+        setScanNote({ tone: "warn", text: "沒有完全相符嘅條碼、SKU、批次標籤或卡號，請喺下面揀" });
         return;
       }
       const variant = match.product.variants.find((item) => item.id === match.variantId);
@@ -308,7 +308,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
           text:
             cards.length > 1
               ? `卡表有 ${cards.length} 張相符，沒有完全相符嘅條碼或 SKU。請喺下面揀。`
-              : "沒有完全相符嘅條碼、SKU 或卡號，請喺下面揀",
+              : "沒有完全相符嘅條碼、SKU、批次標籤或卡號，請喺下面揀",
         });
         return;
       }

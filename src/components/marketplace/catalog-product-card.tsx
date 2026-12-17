@@ -10,6 +10,7 @@ import { cardCategoryDisplayLabel, catalogTypeLine } from "@/lib/card-category";
 import { formatPrice } from "@/lib/format";
 import { cartDraftFromProduct, purchasableVariant } from "@/lib/phase2/storefront-copy";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
+import { singleCardDisplayName, storedSingleTypeLabel } from "@/lib/single-display-name";
 import type { ProductVariant, ProductWithVariants } from "@/lib/types";
 import { useCart } from "@/providers/cart-provider";
 
@@ -63,6 +64,7 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
   const href = `/products/${product.slug}`;
   const rarity = product.rarity?.trim() ?? "";
   const details = [product.cardNumber, product.pokemonType].filter(Boolean);
+  const displayName = singleCardDisplayName(product, storedSingleTypeLabel(product, labelFor));
 
   return (
     <article className={`group flex flex-col overflow-hidden rounded-[12px] border border-[rgba(111,89,199,0.66)] bg-[rgba(255,255,255,0.96)] ${homeCardShadow} transition duration-300 hover:-translate-y-1 hover:border-white/60 hover:shadow-[0_0_20px_rgba(255,194,64,0.26),0_0_34px_rgba(89,184,255,0.42),0_24px_40px_rgba(0,0,0,0.34)]`}>
@@ -70,7 +72,7 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
         <Link href={href} className="relative z-[1] block h-[252px] w-[222px]">
           <SafeProductImage
             src={imageUrl}
-            alt={product.images[0]?.alt || product.name}
+            alt={product.images[0]?.alt || displayName}
             width={222}
             height={252}
             className="h-[252px] w-[222px] object-contain"
@@ -99,7 +101,7 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
             <p className="text-[13px] leading-[1.6] text-trtcg-muted">{rarity}</p>
           ) : null}
           <h3 className="line-clamp-2 min-h-[49px] text-[17px] font-medium leading-[1.45] text-trtcg-ink">
-            <Link href={href}>{product.name}</Link>
+            <Link href={href}>{displayName}</Link>
           </h3>
           <p className="text-[13px] leading-[1.6] text-trtcg-muted">{typeLine(product, labelFor)}</p>
           <p className="flex min-h-[21px] gap-3 text-[13px] leading-[1.6] text-trtcg-muted">
@@ -129,6 +131,7 @@ export function CatalogProductRow({ product }: { product: ProductWithVariants })
   const sellable = purchasableVariant(product.variants);
   const imageUrl = product.images[0]?.url;
   const href = `/products/${product.slug}`;
+  const displayName = singleCardDisplayName(product, storedSingleTypeLabel(product, labelFor));
   const meta = [typeLine(product, labelFor), product.cardNumber, product.rarity].filter(Boolean).join(" · ");
 
   return (
@@ -136,7 +139,7 @@ export function CatalogProductRow({ product }: { product: ProductWithVariants })
       <Link href={href} className="relative h-16 w-12 shrink-0">
         <SafeProductImage
           src={imageUrl}
-          alt={product.images[0]?.alt || product.name}
+          alt={product.images[0]?.alt || displayName}
           fill
           sizes="48px"
           className="object-contain"
@@ -144,7 +147,7 @@ export function CatalogProductRow({ product }: { product: ProductWithVariants })
       </Link>
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-[15px] font-medium leading-[1.45] text-trtcg-ink">
-          <Link href={href}>{product.name}</Link>
+          <Link href={href}>{displayName}</Link>
         </h3>
         <p className="truncate text-[13px] leading-[1.6] text-trtcg-muted">{meta}</p>
       </div>

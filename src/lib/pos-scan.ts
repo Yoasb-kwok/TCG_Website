@@ -7,7 +7,7 @@ import {
 
 export const BARCODE_MAX_LENGTH = 64;
 
-export type PosScanMatchBy = "barcode" | "sku" | "cardNumber";
+export type PosScanMatchBy = "barcode" | "sku" | "lotCode" | "cardNumber";
 
 export interface PosScanVariant {
   id: string;
@@ -71,11 +71,8 @@ export function normalizeBarcode(value: unknown): string | null {
   return trimmed;
 }
 
-/**
- * Exact cashier lookup. Barcode wins, then SKU, then a card number that
- * matches exactly one product. Name search stays on the product list.
- */
-export function matchPosScan<T extends PosScanProduct>(
+/** Barcode and SKU stay ahead of a lot tag and a card number. */
+export function matchPosBarcodeOrSku<T extends PosScanProduct>(
   products: T[],
   raw: string,
 ): PosScanMatch<T> | null {
@@ -97,6 +94,32 @@ export function matchPosScan<T extends PosScanProduct>(
       }
     }
   }
+
+  return null;
+}
+
+/** Barcode, then SKU, then lot tag, then a card number. */
+export function choosePosScan<T extends PosScanProduct>(input: {
+  barcodeOrSku: PosScanMatch<T> | null;
+  lot: PosScanMatch<T> | null;
+  card: PosScanMatch<T> | null;
+}): PosScanMatch<T> | null {
+  return input.barcodeOrSku ?? input.lot ?? input.card;
+}
+
+/**
+ * Exact cashier lookup. Barcode wins, then SKU, then a card number that
+ * matches exactly one product. Name search stays on the product list.
+ * Lot tags are applied by the caller before the card-number step.
+ */
+export function matchPosScan<T extends PosScanProduct>(
+  products: T[],
+  raw: string,
+): PosScanMatch<T> | null {
+  const query = raw.trim().toLowerCase();
+  if (!query) return null;
+  const exact = matchPosBarcodeOrSku(products, raw);
+  if (exact) return exact;
 
   const byCard = products.filter((product) => {
     if (product.cardNumber && sameCode(product.cardNumber, query)) return true;

@@ -37,6 +37,7 @@ export type LotView = {
   source: LotSource;
   sourceId: string | null;
   note: string;
+  lotCode: string | null;
   createdAt: string;
 };
 
@@ -121,6 +122,7 @@ function toView(row: {
   source: LotSource;
   sourceId: string | null;
   note: string;
+  lotCode: string | null;
   createdAt: Date;
 }): LotView {
   return {
@@ -133,6 +135,7 @@ function toView(row: {
     source: row.source,
     sourceId: row.sourceId,
     note: row.note,
+    lotCode: row.lotCode,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -214,6 +217,7 @@ export async function createInboundLot(input: {
   source: LotSource;
   sourceId: string | null;
   note: string;
+  lotCode?: string | null;
   adjustStock: boolean;
   idempotent?: boolean;
 }) {
@@ -283,6 +287,7 @@ export async function createInboundLot(input: {
           source: input.source,
           sourceId: input.sourceId,
           note: input.note,
+          lotCode: input.lotCode?.trim() || null,
         },
       });
       return {
@@ -294,8 +299,42 @@ export async function createInboundLot(input: {
     });
   } catch (error) {
     if (isMissingInventoryTable(error)) return migrationRequired;
+    const code =
+      typeof error === "object" && error && "code" in error ? String((error as { code: unknown }).code) : "";
+    if (code === "P2002") return fail(409, "DUPLICATE_LOT_CODE", "這個批次標籤已經用過");
     throw error;
   }
+}
+
+export async function lotCodeColumnReady(): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  try {
+    await getPrisma().inventoryLot.findFirst({ select: { id: true, lotCode: true } });
+    return true;
+  } catch (error) {
+    if (isMissingInventoryTable(error)) return false;
+    throw error;
+  }
+}
+
+export async function lotCodeClash(code: string): Promise<string | null> {
+  const prisma = getPrisma();
+  const lot = await prisma.inventoryLot.findFirst({
+    where: { lotCode: { equals: code, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (lot) return "這個批次標籤已經用過";
+  const variant = await prisma.productVariant.findFirst({
+    where: {
+      OR: [
+        { barcode: { equals: code, mode: "insensitive" } },
+        { sku: { equals: code, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (variant) return "這個標籤與現有條碼或 SKU 相同，請換一個";
+  return null;
 }
 
 export async function attachInboundLotBestEffort(input: {
@@ -306,6 +345,7 @@ export async function attachInboundLotBestEffort(input: {
   sourceId: string;
   receivedAt: Date;
   note?: string;
+  lotCode?: string | null;
 }): Promise<LotView | null> {
   try {
     if (!isDatabaseConfigured()) return null;

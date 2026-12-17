@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { matchPosScan, posScanOr } from "./pos-scan";
+import { choosePosScan, matchPosScan, posScanOr } from "./pos-scan";
 
 const egg = {
   setCode: "M6a",
@@ -29,6 +29,20 @@ describe("matchPosScan", () => {
     assert.equal(matchPosScan([egg], "EGG-NM")?.matchedBy, "sku");
     assert.equal(matchPosScan([egg], "蛋蛋"), null);
     assert.equal(matchPosScan([egg], "M6a 002"), null);
+  });
+});
+
+describe("choosePosScan", () => {
+  const product = egg;
+  const barcode = { product, variantId: "v1", matchedBy: "barcode" as const };
+  const lot = { product, variantId: "v1", matchedBy: "lotCode" as const };
+  const card = { product, variantId: "v1", matchedBy: "cardNumber" as const };
+
+  it("keeps barcode and sku ahead of a lot tag, and a lot tag ahead of a card number", () => {
+    assert.equal(choosePosScan({ barcodeOrSku: barcode, lot, card })?.matchedBy, "barcode");
+    assert.equal(choosePosScan({ barcodeOrSku: null, lot, card })?.matchedBy, "lotCode");
+    assert.equal(choosePosScan({ barcodeOrSku: null, lot: null, card })?.matchedBy, "cardNumber");
+    assert.equal(choosePosScan({ barcodeOrSku: null, lot: null, card: null }), null);
   });
 });
 

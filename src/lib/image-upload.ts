@@ -1,7 +1,7 @@
 export const IMAGE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 export const IMAGE_DATA_URL_MAX_BYTES = 1_500_000;
 
-export const IMAGE_UPLOAD_FOLDERS = ["products", "banners", "services", "brand"] as const;
+export const IMAGE_UPLOAD_FOLDERS = ["products", "banners", "services", "brand", "community"] as const;
 export type ImageUploadFolder = (typeof IMAGE_UPLOAD_FOLDERS)[number];
 
 export type SniffedImage = {

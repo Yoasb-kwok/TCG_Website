@@ -15,6 +15,7 @@ import {
   ClipboardList,
   LogOut,
   ExternalLink,
+  Images,
   type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -30,6 +31,7 @@ const ICONS: Record<(typeof MERCHANT_SIDEBAR_LINKS)[number]["href"], LucideIcon>
   "/admin/accounts": Users,
   "/admin/preorders": ClipboardList,
   "/admin/content": FilePenLine,
+  "/admin/community": Images,
   "/admin/tournaments": Trophy,
 };
 

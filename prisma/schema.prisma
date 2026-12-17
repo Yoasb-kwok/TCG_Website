@@ -715,6 +715,11 @@ model InventoryLot {
   /** PosReceipt.id 或 PosBuyback.id。不是外鍵，避免未遷移時互相卡住。 */
   sourceId    String?
   note        String              @default("")
+  /**
+   * 這批來貨自己的標籤或代碼。空值代表沒有。
+   * 有值時全店唯一，方便收銀掃描。不是售價，也不是規格條碼或 SKU。
+   */
+  lotCode     String?             @unique
   allocations InventoryAllocation[]
   createdAt   DateTime            @default(now())
 
@@ -810,4 +815,27 @@ model CatalogChangelog {
 
   @@index([date])
   @@index([setCode])
+}
+
+/** 店員發布的社群看板。訪客只能看，不能自行貼文或留言。 */
+model CommunityPost {
+  id        String           @id @default(uuid())
+  caption   String           @default("")
+  published Boolean          @default(true)
+  photos    CommunityPhoto[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([published, createdAt])
+}
+
+model CommunityPhoto {
+  id        String        @id @default(uuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String        @default("")
+  sortOrder Int           @default(0)
+
+  @@index([postId, sortOrder])
 }
