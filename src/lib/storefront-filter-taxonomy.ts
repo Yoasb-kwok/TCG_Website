@@ -40,6 +40,22 @@ export function storefrontLanguageTaxonomyRows(extra: string[] = []): Storefront
   }));
 }
 
+/** Sort menu choices. Labels match the storefront dropdown. */
+export function storefrontSortTaxonomyRows(): StorefrontTaxonomySeed[] {
+  return [
+    { value: "newest", label: "最新上架", sortIndex: 0 },
+    { value: "setCode", label: "系列編號", sortIndex: 1 },
+    { value: "rarityTier", label: "稀有度", sortIndex: 2 },
+    { value: "priceAsc", label: "價格由低至高", sortIndex: 3 },
+    { value: "priceDesc", label: "價格由高至低", sortIndex: 4 },
+  ];
+}
+
+/** The single 有現貨 checkbox. */
+export function storefrontInStockTaxonomyRows(): StorefrontTaxonomySeed[] {
+  return [{ value: "inStock", label: "有現貨", sortIndex: 0 }];
+}
+
 /** Ids minted by taxonomy fallback, before a database row exists. */
 export function parseFallbackTaxonomyId(id: string): {
   kind: TaxonomyKind;

@@ -1,5 +1,6 @@
 import { parseCardNumberIndex } from "@/lib/card-number-format";
 import { compareProductIds, minListedPrice } from "@/lib/product-list-order";
+import { compareRarityLabels } from "@/lib/rarity-order";
 import type { ProductSort } from "@/lib/types";
 
 /**
@@ -31,6 +32,7 @@ export interface SingleGroupProduct {
   storedRarity?: string | null;
   storedRarityTier?: string | null;
   setSortIndex?: number | null;
+  /** 舊欄位。分組不再讀它。 */
   raritySortIndex?: number | null;
   createdAt?: Date | string | number | null;
   variants?: readonly { price: number }[];
@@ -242,7 +244,8 @@ function compareWithinGroup(a: SingleGroupProduct, b: SingleGroupProduct, sort: 
 
 /**
  * 全份篩選結果的單卡順序。呼叫端再切頁。
- * 系列與稀有度的順位用商品上的 sort index；同一個代碼取最小順位，避免同一系列被拆開。
+ * 系列順位用商品上的 setSortIndex；同一個代碼取最小順位，避免同一系列被拆開。
+ * 稀有度區段用代碼順序（MUR、FUR、SAR、SR、AR、RR、R、C），不讀 raritySortIndex。
  * 排序選項只影響區段裡面的順序。
  */
 export function sortSinglesForStorefront<T extends SingleGroupProduct>(
@@ -250,26 +253,18 @@ export function sortSinglesForStorefront<T extends SingleGroupProduct>(
   sort: ProductSort = "newest",
 ): T[] {
   const seriesRank = new Map<string, number>();
-  const rarityRank = new Map<string, number>();
 
   for (const product of products) {
     const taxonomy = storedTaxonomy(product);
     const setIndex = finiteIndex(product.setSortIndex, 999);
     const previousSet = seriesRank.get(taxonomy.setCode);
     if (previousSet == null || setIndex < previousSet) seriesRank.set(taxonomy.setCode, setIndex);
-
-    const rarity = storedRarityValue(product);
-    if (!rarity) continue;
-    const rarityKey = `${taxonomy.setCode}\u0000${rarity}`;
-    const rarityIndex = finiteIndex(product.raritySortIndex, 99);
-    const previousRarity = rarityRank.get(rarityKey);
-    if (previousRarity == null || rarityIndex < previousRarity) rarityRank.set(rarityKey, rarityIndex);
   }
 
   return products
     .map((product, index) => ({ product, index }))
     .sort((a, b) => {
-      const diff = compareGrouped(a.product, b.product, sort, seriesRank, rarityRank);
+      const diff = compareGrouped(a.product, b.product, sort, seriesRank);
       if (diff !== 0) return diff;
       return a.index - b.index;
     })
@@ -281,7 +276,6 @@ function compareGrouped(
   b: SingleGroupProduct,
   sort: ProductSort,
   seriesRank: ReadonlyMap<string, number>,
-  rarityRank: ReadonlyMap<string, number>,
 ): number {
   const seriesA = storedTaxonomy(a).setCode;
   const seriesB = storedTaxonomy(b).setCode;
@@ -293,17 +287,8 @@ function compareGrouped(
   const bySeries = seriesA.localeCompare(seriesB, "zh-HK");
   if (bySeries !== 0) return bySeries;
 
-  const rarityA = storedRarityValue(a);
-  const rarityB = storedRarityValue(b);
-  if (!rarityA && rarityB) return 1;
-  if (rarityA && !rarityB) return -1;
-  if (rarityA && rarityB) {
-    const rarityOrderA = rarityRank.get(`${seriesA}\u0000${rarityA}`) ?? 99;
-    const rarityOrderB = rarityRank.get(`${seriesB}\u0000${rarityB}`) ?? 99;
-    if (rarityOrderA !== rarityOrderB) return rarityOrderA - rarityOrderB;
-    const byRarity = rarityA.localeCompare(rarityB, "zh-HK");
-    if (byRarity !== 0) return byRarity;
-  }
+  const byRarity = compareRarityLabels(storedRarityValue(a), storedRarityValue(b));
+  if (byRarity !== 0) return byRarity;
 
   return compareWithinGroup(a, b, sort);
 }

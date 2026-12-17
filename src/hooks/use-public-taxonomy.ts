@@ -14,6 +14,8 @@ const EMPTY: GroupedTaxonomy = {
   PRODUCT_TYPE: [],
   GAME: [],
   LANGUAGE: [],
+  SORT: [],
+  IN_STOCK: [],
 };
 
 let cachedTaxonomy: GroupedTaxonomy | null = null;

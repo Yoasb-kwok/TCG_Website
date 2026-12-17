@@ -1,4 +1,5 @@
-import { getRarityTierLabel, getSetSeriesLabel, RARITY_TIERS } from "@/lib/card-taxonomy";
+import { getRarityTierLabel, getSetSeriesLabel } from "@/lib/card-taxonomy";
+import { compareRarityLabels } from "@/lib/rarity-order";
 import { isHiddenStorefrontProductType, languageLabel } from "@/lib/storefront-categories";
 import { isStorefrontOptionHidden } from "@/lib/storefront-visibility";
 
@@ -109,14 +110,6 @@ function setRank(value: string, taxonomy?: TaxonomyLabelSource[] | null): number
   return 1_000;
 }
 
-function rarityRank(value: string, taxonomy?: TaxonomyLabelSource[] | null): number {
-  if (value.toUpperCase() === "OTHER") return 10_000;
-  const fromTaxonomy = taxonomyRank(taxonomy, value);
-  if (fromTaxonomy != null) return fromTaxonomy;
-  const known = RARITY_TIERS.find((tier) => tier.value === value);
-  return known ? 100 + known.sortIndex : 1_000;
-}
-
 function languageRank(value: string): number {
   const index = LANGUAGE_ORDER.indexOf(value as (typeof LANGUAGE_ORDER)[number]);
   return index === -1 ? 100 : index;
@@ -132,9 +125,10 @@ function keepVisible(values: string[], rows?: TaxonomyLabelSource[] | null): str
 }
 
 /**
- * Left-column options. Catalog facets decide what exists. Taxonomy renames and
- * orders a stocked value, and a row with active false hides that choice.
- * A value with no taxonomy row stays visible. Empty groups are empty arrays.
+ * Left-column options. Catalog facets decide what exists. Taxonomy renames a
+ * stocked value and orders series, type, and attribute. Rarity options use the
+ * code order, not the taxonomy sort index. A row with active false hides that
+ * choice. A value with no taxonomy row stays visible. Empty groups are empty arrays.
  */
 export function buildStorefrontFilterOptions(
   facets: CatalogFilterFacets,
@@ -165,8 +159,7 @@ export function buildStorefrontFilterOptions(
         value,
         label: taxonomyLabel(taxonomy?.setCodes, value) ?? getSetSeriesLabel(value),
       })),
-    rarityTiers: keepVisible(raritySource, taxonomy?.rarities)
-      .sort(byRank((value) => rarityRank(value, taxonomy?.rarities)))
+    rarityTiers: keepVisible(raritySource, taxonomy?.rarities).sort(compareRarityLabels)
       .map((value) => ({
         value,
         label: taxonomyLabel(taxonomy?.rarities, value) ?? getRarityTierLabel(value),

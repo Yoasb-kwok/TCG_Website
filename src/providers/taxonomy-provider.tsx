@@ -31,6 +31,8 @@ const EMPTY: GroupedTaxonomy = {
   PRODUCT_TYPE: [],
   GAME: [],
   LANGUAGE: [],
+  SORT: [],
+  IN_STOCK: [],
 };
 
 const TaxonomyContext = createContext<TaxonomyContextValue | null>(null);

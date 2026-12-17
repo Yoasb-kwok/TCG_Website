@@ -1,7 +1,9 @@
 import { PRODUCT_TYPES } from "@/lib/constants";
 import {
   storefrontGameTaxonomyRows,
+  storefrontInStockTaxonomyRows,
   storefrontLanguageTaxonomyRows,
+  storefrontSortTaxonomyRows,
 } from "@/lib/storefront-filter-taxonomy";
 import { DEFAULT_TAXONOMY_ROWS } from "@/lib/taxonomy-defaults";
 import { LIVE_RARITIES, LIVE_SET_CODES } from "@/lib/taxonomy-product-seed";
@@ -44,6 +46,8 @@ function emptyGroups(): Grouped {
     PRODUCT_TYPE: [],
     GAME: [],
     LANGUAGE: [],
+    SORT: [],
+    IN_STOCK: [],
   };
 }
 
@@ -160,6 +164,8 @@ export function supplementTaxonomyGroups(
     "LANGUAGE",
     storefrontLanguageTaxonomyRows(supplements.languages),
   );
+  next.SORT = addMissing(next.SORT, "SORT", storefrontSortTaxonomyRows());
+  next.IN_STOCK = addMissing(next.IN_STOCK, "IN_STOCK", storefrontInStockTaxonomyRows());
 
   return next;
 }

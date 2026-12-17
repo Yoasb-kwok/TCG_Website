@@ -6,7 +6,9 @@ export type TaxonomyKind =
   | "POKEMON_ATTRIBUTE"
   | "PRODUCT_TYPE"
   | "GAME"
-  | "LANGUAGE";
+  | "LANGUAGE"
+  | "SORT"
+  | "IN_STOCK";
 
 export interface TaxonomyOptionDto {
   id: string;
@@ -64,6 +66,16 @@ export const TAXONOMY_KIND_META: Record<
     valueHint: "zh-HK",
     labelHint: "繁體中文版",
   },
+  SORT: {
+    label: "排序",
+    valueHint: "newest",
+    labelHint: "最新上架",
+  },
+  IN_STOCK: {
+    label: "有現貨",
+    valueHint: "inStock",
+    labelHint: "有現貨",
+  },
 };
 
 export const ALL_TAXONOMY_KINDS: TaxonomyKind[] = [
@@ -75,4 +87,6 @@ export const ALL_TAXONOMY_KINDS: TaxonomyKind[] = [
   "PRODUCT_TYPE",
   "GAME",
   "LANGUAGE",
+  "SORT",
+  "IN_STOCK",
 ];

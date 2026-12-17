@@ -3,7 +3,9 @@ import { PRODUCT_TYPES } from "@/lib/constants";
 import {
   parseFallbackTaxonomyId,
   storefrontGameTaxonomyRows,
+  storefrontInStockTaxonomyRows,
   storefrontLanguageTaxonomyRows,
+  storefrontSortTaxonomyRows,
 } from "@/lib/storefront-filter-taxonomy";
 import {
   supplementTaxonomyGroups,
@@ -123,20 +125,27 @@ async function ensureKindRows(
   return created.count;
 }
 
-/** Games and languages stay visible until an admin turns a row off. */
-async function ensureGameAndLanguageTaxonomy(extraLanguages: string[] = []) {
-  await ensureKindRows("GAME", storefrontGameTaxonomyRows());
-  await ensureKindRows("LANGUAGE", storefrontLanguageTaxonomyRows(extraLanguages));
+/** Control rows stay visible until an admin turns one off. */
+async function ensureStorefrontControlTaxonomy(extraLanguages: string[] = []) {
+  const batches: [TaxonomyKind, { value: string; label: string; sortIndex: number }[]][] = [
+    ["GAME", storefrontGameTaxonomyRows()],
+    ["LANGUAGE", storefrontLanguageTaxonomyRows(extraLanguages)],
+    ["SORT", storefrontSortTaxonomyRows()],
+    ["IN_STOCK", storefrontInStockTaxonomyRows()],
+  ];
+  for (const [kind, rows] of batches) {
+    try {
+      await ensureKindRows(kind, rows);
+    } catch (error) {
+      console.error(`${kind} taxonomy skipped`, error);
+    }
+  }
 }
 
 export async function ensureDefaultTaxonomy() {
   if (!isDatabaseConfigured()) return;
   await ensureProductTypeTaxonomy();
-  try {
-    await ensureGameAndLanguageTaxonomy();
-  } catch (error) {
-    console.error("game and language taxonomy skipped", error);
-  }
+  await ensureStorefrontControlTaxonomy();
 }
 
 export async function listTaxonomyOptions(
@@ -265,6 +274,8 @@ export async function listTaxonomyGrouped(
     PRODUCT_TYPE: [] as TaxonomyOptionDto[],
     GAME: [] as TaxonomyOptionDto[],
     LANGUAGE: [] as TaxonomyOptionDto[],
+    SORT: [] as TaxonomyOptionDto[],
+    IN_STOCK: [] as TaxonomyOptionDto[],
   };
   for (const row of rows) {
     if (grouped[row.kind]) grouped[row.kind].push(row);

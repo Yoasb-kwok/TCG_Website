@@ -21,12 +21,13 @@ import { SingleGroupList } from "@/components/marketplace/single-group-list";
 import { CatalogViewToggle, CategorySearch } from "@/components/marketplace/catalog-toolbar";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
+import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { catalogGame } from "@/lib/games";
 import { productIsOutOfStock } from "@/lib/phase2/storefront-copy";
 import { groupStorefrontSingles, isSinglesListing } from "@/lib/single-groups";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
 import {
-  STOREFRONT_SORT_OPTIONS,
+  visibleStorefrontSortOptions,
   applyCategoryFilters,
   catalogForRequest,
   categoryFilterKey,
@@ -84,6 +85,8 @@ export function MarketplaceShell({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { grouped } = usePublicTaxonomy();
+  const sortOptions = visibleStorefrontSortOptions(grouped.SORT);
   const categoryKey = categoryFilterKey(searchParams);
   const routerQuery = searchParams.toString();
   const [filters, setFilters] = useState<FilterState>(() => filtersFromSearchParams(searchParams));
@@ -337,23 +340,25 @@ export function MarketplaceShell({
             </Sheet>
             <div className="ml-auto hidden items-center gap-2 xl:flex">
               <CatalogViewToggle value={catalogView} onChange={setCatalogView} />
-              <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
-                <span>排序</span>
-                <select
-                  aria-label="排序"
-                  value={activeFilters.sort}
-                  onChange={(event) =>
-                    changeFilters({ ...activeFilters, sort: event.target.value as ProductSort })
-                  }
-                  className="h-[48px] w-[200px] rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-bold text-trtcg-header"
-                >
-                  {STOREFRONT_SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {sortOptions.length > 0 ? (
+                <label className="flex items-center gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
+                  <span>排序</span>
+                  <select
+                    aria-label="排序"
+                    value={activeFilters.sort}
+                    onChange={(event) =>
+                      changeFilters({ ...activeFilters, sort: event.target.value as ProductSort })
+                    }
+                    className="h-[48px] w-[200px] rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-bold text-trtcg-header"
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
             </div>
           </div>
           {shown ? (

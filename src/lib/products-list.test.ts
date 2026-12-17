@@ -126,7 +126,6 @@ describe("catalog list order", () => {
       { id: "asc" },
     ]);
     assert.deepEqual(productListOrderBy("rarityTier"), [
-      { raritySortIndex: "asc" },
       { createdAt: "desc" },
       { id: "asc" },
     ]);
@@ -147,7 +146,7 @@ describe("catalog list order", () => {
     };
     assert.ok(compareOrder(productListOrderBy("newest"), newer, older) < 0);
     assert.ok(compareOrder(productListOrderBy("setCode"), older, newer) < 0);
-    assert.ok(compareOrder(productListOrderBy("rarityTier"), older, newer) < 0);
+    assert.ok(compareOrder(productListOrderBy("rarityTier"), newer, older) < 0);
   });
 
   it("returns each bulk-imported product once when pages are walked", () => {
@@ -265,4 +264,19 @@ describe("demo catalog pages", () => {
       assert.deepEqual(secondPass, firstPass);
     });
   }
+
+  it("orders the demo catalog by stored rarity text, with blank rarity last", async () => {
+    const data = await getProducts({ page: 1, pageSize: 20, sort: "rarityTier" });
+    assert.deepEqual(
+      data.products.map((product) => product.slug),
+      [
+        "pikachu-151",
+        "umbreon-vmax-evolving",
+        "charizard-ex-151",
+        "mew-ex-151",
+        "sv151-booster",
+        "sv151-etb",
+      ],
+    );
+  });
 });

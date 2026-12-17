@@ -3,8 +3,11 @@ import test from "node:test";
 import {
   parseFallbackTaxonomyId,
   storefrontGameTaxonomyRows,
+  storefrontInStockTaxonomyRows,
   storefrontLanguageTaxonomyRows,
+  storefrontSortTaxonomyRows,
 } from "./storefront-filter-taxonomy";
+import { STOREFRONT_SORT_OPTIONS } from "./storefront-query";
 import { LIVE_RARITIES, LIVE_SET_CODES } from "./taxonomy-product-seed";
 import { fallbackTaxonomyGroups, supplementTaxonomyGroups } from "./taxonomy-fallback";
 import type { TaxonomyOptionDto } from "./taxonomy-types";
@@ -51,6 +54,16 @@ test("game and language tags use the existing names and keep an inactive row", (
   assert.equal(games.find((row) => row.value === "one-piece")?.label, "海賊王 ONE PIECE");
   assert.equal(games.some((row) => row.label === "Beyblade" || row.value === "yugioh"), false);
   assert.equal(grouped.LANGUAGE.find((option) => option.value === "zh-HK")?.label, "繁體中文版");
+  assert.deepEqual(
+    grouped.SORT.map((option) => [option.value, option.label, option.active]),
+    storefrontSortTaxonomyRows().map((row) => [row.value, row.label, true]),
+  );
+  assert.deepEqual(
+    storefrontSortTaxonomyRows().map((row) => [row.value, row.label]),
+    STOREFRONT_SORT_OPTIONS.map((option) => [option.value, option.label]),
+  );
+  assert.deepEqual(storefrontInStockTaxonomyRows(), [{ value: "inStock", label: "有現貨", sortIndex: 0 }]);
+  assert.equal(grouped.IN_STOCK[0]?.active, true);
   assert.deepEqual(
     storefrontLanguageTaxonomyRows(["ko", "EN"]).map((row) => row.value),
     ["zh-HK", "zh-TW", "zh", "en", "ja", "ko"],

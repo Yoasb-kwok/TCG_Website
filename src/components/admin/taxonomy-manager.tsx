@@ -431,7 +431,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
             標籤管理
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            管理系列、稀有度、卡號、類型、屬性、商品類型、遊戲、語言。停用會隱藏前台篩選。
+            管理系列、稀有度、卡號、類型、屬性、商品類型、遊戲、語言、排序、有現貨。停用會隱藏前台篩選。
           </p>
         </>
       )}

@@ -99,6 +99,8 @@ enum TaxonomyKind {
   PRODUCT_TYPE
   GAME
   LANGUAGE
+  SORT
+  IN_STOCK
 }
 
 model TaxonomyOption {
