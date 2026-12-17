@@ -164,6 +164,26 @@ function emptyProducts(filters: ProductFilters): ProductsResponse {
   };
 }
 
+/**
+ * Variant constraint on the catalog query.
+ * Undefined means price and stock are not constrained, so a price of 0 stays listed.
+ * The storefront only sends minPrice when a listing should hide that price.
+ */
+export function listingVariantWhere(filters: {
+  minPrice?: number;
+  maxPrice?: number;
+  inStock?: boolean;
+}): { price?: { gte?: number; lte?: number }; stock?: { gt: number } } | undefined {
+  const variantWhere: { price?: { gte?: number; lte?: number }; stock?: { gt: number } } = {};
+  if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
+    variantWhere.price = {};
+    if (filters.minPrice !== undefined) variantWhere.price.gte = filters.minPrice;
+    if (filters.maxPrice !== undefined) variantWhere.price.lte = filters.maxPrice;
+  }
+  if (filters.inStock) variantWhere.stock = { gt: 0 };
+  return variantWhere.price || variantWhere.stock ? variantWhere : undefined;
+}
+
 function setCodesOnProducts(products: { setCode?: string | null }[]): string[] {
   const seen = new Set<string>();
   const codes: string[] = [];
@@ -444,17 +464,8 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
       if (combined.length > 0) where.OR = combined;
     }
 
-    const variantWhere: Record<string, unknown> = {};
-    if (filters.minPrice !== undefined) variantWhere.price = { gte: filters.minPrice };
-    if (filters.maxPrice !== undefined) {
-      variantWhere.price = {
-        ...(variantWhere.price as object),
-        lte: filters.maxPrice,
-      };
-    }
-    if (filters.inStock) variantWhere.stock = { gt: 0 };
-
-    if (Object.keys(variantWhere).length > 0) {
+    const variantWhere = listingVariantWhere(filters);
+    if (variantWhere) {
       where.variants = { some: variantWhere };
     }
 
