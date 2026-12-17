@@ -11,6 +11,9 @@ import type { ProductSort } from "@/lib/types";
  * those sorts with this order. Prisma can order a to-many relation by count
  * only, not by the cheapest variant, so those pages are ranked before skip/take.
  * This fallback stays unique if a caller still pages them in SQL.
+ *
+ * rarityTier is ranked in application code from the stored rarity text.
+ * The raritySortIndex column is not that order, and this query does not read it.
  */
 export type ProductListOrderKey =
   | { id: "asc" }
@@ -25,7 +28,7 @@ export function productListOrderBy(sort: ProductSort = "newest"): ProductListOrd
     case "setCode":
       return [{ setSortIndex: "asc" }, { createdAt: "desc" }, idTieBreak];
     case "rarityTier":
-      return [{ raritySortIndex: "asc" }, { createdAt: "desc" }, idTieBreak];
+      return [{ createdAt: "desc" }, idTieBreak];
     case "priceAsc":
     case "priceDesc":
       return [{ createdAt: "desc" }, idTieBreak];

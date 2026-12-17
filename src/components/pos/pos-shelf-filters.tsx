@@ -6,6 +6,7 @@ import { posChip, posKindLabel, posSelectClass } from "@/components/pos/pos-ui";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { labelStockedChoices, type PosChoiceLabel } from "@/lib/pos-catalog-filter";
+import { compareRarityLabels } from "@/lib/rarity-order";
 import { cn } from "@/lib/utils";
 
 const KINDS = [{ value: "", label: "全部" }, ...PRODUCT_TYPES] as const;
@@ -56,7 +57,7 @@ export function usePosTaxonomyChoices() {
   const rarityLabels: PosChoiceLabel[] = options("RARITY");
   return {
     series: labelStockedChoices(stocked.setCodes, seriesLabels),
-    rarities: labelStockedChoices(stocked.rarityTiers, rarityLabels),
+    rarities: labelStockedChoices(stocked.rarityTiers, rarityLabels, compareRarityLabels),
   };
 }
 

@@ -13,6 +13,7 @@ import {
   productListOrderBy,
   rankProductIdsByMinPrice,
 } from "@/lib/product-list-order";
+import { compareRarityLabels, productRarityLabel, rankProductIdsByRarity } from "@/lib/rarity-order";
 import {
   isSinglesListing,
   mapCatalogSeriesNames,
@@ -87,11 +88,10 @@ function presentListedProduct<T extends ProductWithVariants>(product: T): T {
 function sortProducts(
   products: ProductWithVariants[],
   sort: ProductSort = "newest",
-  sortMaps?: { setCode: Record<string, number>; rarityTier: Record<string, number> },
+  sortMaps?: { setCode: Record<string, number> },
 ): ProductWithVariants[] {
   const list = [...products];
   const setMap = sortMaps?.setCode ?? {};
-  const rarityMap = sortMaps?.rarityTier ?? {};
   switch (sort) {
     case "setCode":
       return list.sort((a, b) => {
@@ -103,9 +103,8 @@ function sortProducts(
       });
     case "rarityTier":
       return list.sort((a, b) => {
-        const ra = getSortIndexFromMap(rarityMap, a.rarityTier, 99);
-        const rb = getSortIndexFromMap(rarityMap, b.rarityTier, 99);
-        if (ra !== rb) return ra - rb;
+        const byRarity = compareRarityLabels(productRarityLabel(a), productRarityLabel(b));
+        if (byRarity !== 0) return byRarity;
         const byName = a.name.localeCompare(b.name, "zh-HK");
         return byName === 0 ? compareProductIds(a.id, b.id) : byName;
       });
@@ -346,6 +345,39 @@ async function findProductsOrderedByMinPrice(
 }
 
 /**
+ * 稀有度文字不能用 Prisma 排成指定次序。
+ * 先排好符合條件的 id，再載入這一頁，避免過時的 raritySortIndex 把 AR 排到 MUR 前面。
+ */
+async function findProductsOrderedByRarity(
+  prisma: ReturnType<typeof getPrisma>,
+  where: Prisma.ProductWhereInput,
+  skip: number,
+  take: number,
+) {
+  const ranked = await prisma.product.findMany({
+    where,
+    select: {
+      id: true,
+      rarity: true,
+      rarityTier: true,
+      createdAt: true,
+    },
+  });
+  const ids = rankProductIdsByRarity(ranked).slice(skip, skip + take);
+  if (ids.length === 0) return [];
+
+  const rows = await prisma.product.findMany({
+    where: { id: { in: ids } },
+    include: productDetailInclude(),
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
+}
+
+/**
  * 單卡先依系列、再依稀有度排好整份結果，再切出這一頁。
  * 價格排序也走這裡，所以便宜的卡不會把同一個稀有度拆到不同區段。
  */
@@ -366,7 +398,6 @@ async function findSinglesGroupedPage(
       rarity: true,
       rarityTier: true,
       setSortIndex: true,
-      raritySortIndex: true,
       createdAt: true,
       variants: { select: { price: true } },
     },
@@ -483,7 +514,9 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
         ? findSinglesGroupedPage(prisma, productWhere, sort, skip, pageSize)
         : sort === "priceAsc" || sort === "priceDesc"
           ? findProductsOrderedByMinPrice(prisma, productWhere, sort, skip, pageSize)
-          : prisma.product.findMany({
+          : sort === "rarityTier"
+            ? findProductsOrderedByRarity(prisma, productWhere, skip, pageSize)
+            : prisma.product.findMany({
               where: productWhere,
               include: productDetailInclude(),
               orderBy: productListOrderBy(sort),

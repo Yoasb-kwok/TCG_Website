@@ -7,6 +7,7 @@ import {
   posShelfNeedsFullList,
   stockedFacets,
 } from "./pos-catalog-filter";
+import { compareRarityLabels } from "./rarity-order";
 
 describe("pos shelf filters", () => {
   it("pages 單卡 until a series, rarity, search, or other type narrows it", () => {
@@ -47,8 +48,26 @@ describe("stocked POS choices", () => {
       ["M1L", "M3"],
     );
     assert.deepEqual(
-      labelStockedChoices(facets.rarityTiers, rarityTaxonomy).map((option) => option.value),
+      labelStockedChoices(facets.rarityTiers, rarityTaxonomy, compareRarityLabels).map(
+        (option) => option.value,
+      ),
       ["MUR", "FUR", "C"],
+    );
+  });
+
+  it("orders stocked rarities as MUR, FUR, SAR, SR, AR, RR, R, C, then unnamed", () => {
+    const taxonomy = [
+      { value: "ACE", label: "ACE", sortIndex: 0 },
+      { value: "MUR", label: "MUR", sortIndex: 99 },
+      { value: "C", label: "C", sortIndex: 1 },
+    ];
+    assert.deepEqual(
+      labelStockedChoices(
+        ["U", "C", "ACE", "MUR", "SAR", "R", "FUR", "MA", "SR", "AR", "RR"],
+        taxonomy,
+        compareRarityLabels,
+      ).map((option) => option.value),
+      ["MUR", "FUR", "SAR", "SR", "AR", "RR", "R", "C", "ACE", "MA", "U"],
     );
   });
 

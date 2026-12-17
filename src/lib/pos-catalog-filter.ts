@@ -53,13 +53,16 @@ export function stockedFacets(rows: Array<{ setCode?: string | null; rarityTier?
 }
 
 /**
- * Labels and order come from taxonomy only for a value already stored on a
- * product. A taxonomy row with no product, including trailing-F series codes
- * and Chinese names that are not product set codes, is left out.
+ * Labels come from taxonomy only for a value already stored on a product.
+ * A taxonomy row with no product, including trailing-F series codes and
+ * Chinese names that are not product set codes, is left out.
+ * Series order follows taxonomy sortIndex. Rarity order is passed in so the
+ * dropdown uses MUR、FUR、SAR、SR、AR、RR、R、C, with unnamed codes after C.
  */
 export function labelStockedChoices(
   values: string[],
   taxonomy: PosChoiceLabel[] = [],
+  compare?: (a: string, b: string) => number,
 ): PosChoiceLabel[] {
   const active = taxonomy.filter((option) => option.active !== false && option.value.trim());
   const exact = new Map(active.map((option) => [option.value, option]));
@@ -69,11 +72,14 @@ export function labelStockedChoices(
     return typeof row?.sortIndex === "number" ? row.sortIndex : 1000;
   };
   return stockedChoiceValues(values)
-    .sort((a, b) => {
-      const diff = rank(a) - rank(b);
-      if (diff !== 0) return diff;
-      return a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
-    })
+    .sort(
+      compare ??
+        ((a, b) => {
+          const diff = rank(a) - rank(b);
+          if (diff !== 0) return diff;
+          return a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+        }),
+    )
     .map((value) => {
       const row = exact.get(value) ?? folded.get(value.toLowerCase());
       return { value, label: row?.label?.trim() || value };

@@ -52,7 +52,14 @@ function CatalogAddButton({
   );
 }
 
-export function CatalogProductCard({ product }: { product: ProductWithVariants }) {
+export function CatalogProductCard({
+  product,
+  compact = false,
+}: {
+  product: ProductWithVariants;
+  /** Singles grid: shorter tiles, card-shaped art, no lavender panel around the card. */
+  compact?: boolean;
+}) {
   const { labelFor } = usePublicTaxonomy();
   const priced = product.variants.filter((variant) => variant.price > 0);
   const pool = priced.length > 0 ? priced : product.variants;
@@ -65,6 +72,64 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
   const rarity = product.rarity?.trim() ?? "";
   const details = [product.cardNumber, product.pokemonType].filter(Boolean);
   const displayName = singleCardDisplayName(product, storedSingleTypeLabel(product, labelFor));
+  const priceLabel = cheapest && cheapest.price > 0 ? formatPrice(cheapest.price) : "未定價";
+
+  if (compact) {
+    return (
+      <article className={`group mx-auto flex w-full max-w-[168px] flex-col overflow-hidden rounded-[12px] border border-[rgba(111,89,199,0.66)] bg-[rgba(255,255,255,0.96)] ${homeCardShadow} transition duration-300 hover:-translate-y-1 hover:border-white/60 hover:shadow-[0_0_20px_rgba(255,194,64,0.26),0_0_34px_rgba(89,184,255,0.42),0_24px_40px_rgba(0,0,0,0.34)]`}>
+        <div className="relative aspect-[63/88] w-full overflow-hidden bg-[rgba(230,223,255,0.88)]">
+          <Link href={href} className="absolute inset-0 z-[1] block">
+            <SafeProductImage
+              src={imageUrl}
+              alt={product.images[0]?.alt || displayName}
+              fill
+              sizes="(max-width: 640px) 42vw, 168px"
+              className="object-contain"
+            />
+          </Link>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[-20%] left-[-70%] h-[140%] w-10 rotate-[18deg] opacity-0 mix-blend-color-dodge transition-all duration-500 group-hover:left-[80%] group-hover:opacity-80"
+            style={{
+              backgroundImage:
+                "linear-gradient(90deg, rgba(255, 89, 97, 0) 0%, rgba(255, 89, 97, 0.9) 18%, rgba(255, 235, 64, 0.95) 36%, rgba(89, 255, 199, 0.95) 54%, rgba(89, 168, 255, 0.95) 72%, rgba(209, 97, 255, 0.9) 88%, rgba(255, 89, 97, 0) 100%)",
+            }}
+          />
+          <Image
+            src="/brand/home/effect-sparkles.svg"
+            alt=""
+            fill
+            unoptimized
+            className="pointer-events-none object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          />
+        </div>
+        <div className="flex flex-col gap-[2px] px-2 py-[6px]">
+          {rarity ? (
+            <p className="truncate text-[12px] leading-[16px] text-trtcg-muted">{rarity}</p>
+          ) : null}
+          <h3 className="line-clamp-2 min-h-[32px] text-[13px] font-medium leading-[16px] text-trtcg-ink">
+            <Link href={href}>{displayName}</Link>
+          </h3>
+          <p className="truncate text-[12px] leading-[16px] text-trtcg-muted">{typeLine(product, labelFor)}</p>
+          <p className="flex min-h-[16px] min-w-0 gap-1.5 text-[12px] leading-[16px] text-trtcg-muted">
+            {details.map((detail) => (
+              <span key={detail} className="truncate">
+                {detail}
+              </span>
+            ))}
+          </p>
+          <div className="mt-1 flex items-center justify-between gap-1">
+            <p className="min-w-0 truncate text-[14px] font-medium leading-[16px] text-trtcg-ink">{priceLabel}</p>
+            <CatalogAddButton
+              product={product}
+              sellable={sellable}
+              className="h-[32px] w-auto shrink-0 rounded-[8px] px-2 py-0 text-[12px] leading-none"
+            />
+          </div>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article className={`group flex flex-col overflow-hidden rounded-[12px] border border-[rgba(111,89,199,0.66)] bg-[rgba(255,255,255,0.96)] ${homeCardShadow} transition duration-300 hover:-translate-y-1 hover:border-white/60 hover:shadow-[0_0_20px_rgba(255,194,64,0.26),0_0_34px_rgba(89,184,255,0.42),0_24px_40px_rgba(0,0,0,0.34)]`}>
@@ -111,9 +176,7 @@ export function CatalogProductCard({ product }: { product: ProductWithVariants }
           </p>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[24px] font-medium leading-[1.2] text-trtcg-ink">
-            {cheapest && cheapest.price > 0 ? formatPrice(cheapest.price) : "未定價"}
-          </p>
+          <p className="text-[24px] font-medium leading-[1.2] text-trtcg-ink">{priceLabel}</p>
           <CatalogAddButton product={product} sellable={sellable} className="w-[72px] px-0" />
         </div>
       </div>
