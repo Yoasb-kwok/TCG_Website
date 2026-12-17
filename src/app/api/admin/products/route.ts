@@ -9,6 +9,7 @@ import {
   describeProductWriteError,
 } from "@/lib/admin-products";
 import { productListOrderBy } from "@/lib/product-list-order";
+import { rankProductIdsByRarity } from "@/lib/rarity-order";
 import { productSearchOr } from "@/lib/product-search";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import type { ProductSort, ProductType } from "@/lib/types";
@@ -45,13 +46,39 @@ export async function GET(request: NextRequest) {
   const orderBy = productListOrderBy(sort);
 
   const prisma = getPrisma();
+  const productInclude = {
+    variants: { orderBy: { price: "asc" as const } },
+    images: { take: 1, orderBy: { sortOrder: "asc" as const } },
+  };
+  if (sort === "rarityTier") {
+    const ranked = await prisma.product.findMany({
+      where,
+      select: { id: true, rarity: true, rarityTier: true, createdAt: true },
+    });
+    const ids = rankProductIdsByRarity(ranked).slice((page - 1) * pageSize, page * pageSize);
+    const rows =
+      ids.length === 0
+        ? []
+        : await prisma.product.findMany({
+            where: { id: { in: ids } },
+            include: productInclude,
+          });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return NextResponse.json({
+      products: ids.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [row] : [];
+      }),
+      total: ranked.length,
+      page,
+      totalPages: Math.ceil(ranked.length / pageSize),
+    });
+  }
+
   const [products, total] = await Promise.all([
     prisma.product.findMany({
       where,
-      include: {
-        variants: { orderBy: { price: "asc" } },
-        images: { take: 1, orderBy: { sortOrder: "asc" } },
-      },
+      include: productInclude,
       orderBy,
       skip: (page - 1) * pageSize,
       take: pageSize,
