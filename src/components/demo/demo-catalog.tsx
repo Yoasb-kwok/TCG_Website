@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ProductCard } from "@/components/marketplace/product-card";
 import { PRODUCT_TYPES } from "@/lib/constants";
+import { isHiddenStorefrontProductType } from "@/lib/storefront-categories";
 import { DEMO_STORE_PATH, filterDemoCatalog } from "@/lib/demo-shop";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ export function DemoCatalog() {
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         <FilterChip active={type === ""} onClick={() => setType("")} label="全部" />
-        {PRODUCT_TYPES.map((item) => (
+        {PRODUCT_TYPES.filter((item) => !isHiddenStorefrontProductType(item.value, item.label)).map((item) => (
           <FilterChip
             key={item.value}
             active={type === item.value}

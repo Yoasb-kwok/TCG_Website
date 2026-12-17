@@ -53,6 +53,7 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   fillViewport = false,
+  panelWidth,
   closeClassName,
   ...props
 }: SheetPrimitive.Popup.Props & {
@@ -60,18 +61,27 @@ function SheetContent({
   showCloseButton?: boolean
   /** Cover the viewport instead of the partial side-sheet width. */
   fillViewport?: boolean
+  /**
+   * Storefront filter only. The popup covers the viewport below 1024px, and
+   * globals.css narrows that same popup to the left third from 1024px up.
+   * Do not combine this with the default side sheet: `w-3/4` and `sm:max-w-sm`
+   * leave a blank strip beside a narrower card.
+   */
+  panelWidth?: "left-third"
   closeClassName?: string
 }) {
+  const coverViewport = fillViewport || panelWidth === "left-third"
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
-        data-fill-viewport={fillViewport ? "" : undefined}
+        data-fill-viewport={coverViewport ? "" : undefined}
+        data-panel-width={panelWidth}
         className={cn(
           sheetPopupBase,
-          fillViewport ? sheetViewport : sheetSideDefault,
+          coverViewport ? sheetViewport : sheetSideDefault,
           className
         )}
         {...props}

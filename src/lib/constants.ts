@@ -88,7 +88,6 @@ export const PRODUCT_CATEGORIES = [
       { label: "補充包", href: "/products?game=pokemon&type=BOOSTER_PACK" },
       { label: "禮盒", href: "/products?game=pokemon&type=GIFT_BOX" },
       { label: "配件", href: "/products?game=pokemon&type=ACCESSORY" },
-      { label: "飲品／零食", href: "/products?game=pokemon&type=FOOD_BEVERAGE" },
       { label: "繁體中文版", href: "/products?game=pokemon&language=zh-HK" },
       { label: "英文版", href: "/products?game=pokemon&language=en" },
       { label: "日文版", href: "/products?game=pokemon&language=ja" },
