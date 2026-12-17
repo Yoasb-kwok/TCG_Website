@@ -32,8 +32,11 @@ describe("storefront filter options", () => {
         ["BOOSTER_PACK", "補充包"],
         ["GIFT_BOX", "禮盒"],
         ["ACCESSORY", "配件"],
-        ["FOOD_BEVERAGE", "飲品／零食"],
       ],
+    );
+    assert.equal(
+      options.types.some((option) => option.value === "FOOD_BEVERAGE" || option.label.includes("零食")),
+      false,
     );
     assert.equal(
       options.types.some((option) => option.value === "TIN" || option.value === "BOTTLE"),
@@ -85,6 +88,18 @@ describe("storefront filter options", () => {
     assert.deepEqual(options.rarityTiers, [{ value: "Secret Rare", label: "Secret Rare" }]);
     assert.deepEqual(options.pokemonTypes, [{ value: "Fire", label: "火" }]);
     assert.deepEqual(options.languages, []);
+  });
+
+  it("omits snacks from the customer filter even when that type is stocked", () => {
+    const options = buildStorefrontFilterOptions(
+      { types: ["SINGLE", "FOOD_BEVERAGE", "SNACK"] },
+      { productTypes: [{ value: "SNACK", label: "零食飲品" }] },
+    );
+
+    assert.deepEqual(
+      options.types.map((option) => option.value),
+      ["SINGLE"],
+    );
   });
 
   it("returns no accordions when the catalog has no facets", () => {

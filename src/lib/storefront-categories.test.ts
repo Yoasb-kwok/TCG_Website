@@ -4,6 +4,7 @@ import {
   buildPokemonL2Categories,
   describeProductCategoryQuery,
   FALLBACK_POKEMON_L2,
+  isHiddenStorefrontProductType,
   POKEMON_TCG_CATEGORY,
 } from "./storefront-categories";
 
@@ -83,6 +84,25 @@ test("an empty catalog falls back instead of rendering a blank menu", () => {
     ),
     FALLBACK_POKEMON_L2.map((item) => item.label),
   );
+});
+
+test("snacks stay out of the Pokémon category list", () => {
+  const links = buildPokemonL2Categories({
+    types: ["ACCESSORY", "FOOD_BEVERAGE", "SINGLE"],
+    typeLabels: [
+      { value: "FOOD_BEVERAGE", label: "零食飲品" },
+      { value: "SINGLE", label: "單卡" },
+    ],
+  });
+
+  assert.deepEqual(
+    links.filter((item) => item.group === "type").map((item) => item.label),
+    ["單卡", "配件"],
+  );
+  assert.equal(isHiddenStorefrontProductType("FOOD_BEVERAGE", "飲品／零食"), true);
+  assert.equal(isHiddenStorefrontProductType("SNACK", "零食／飲品"), true);
+  assert.equal(isHiddenStorefrontProductType("SINGLE", "單卡"), false);
+  assert.equal(describeProductCategoryQuery({ type: "FOOD_BEVERAGE" }), "飲品／零食");
 });
 
 test("category captions use the same shop labels as the menu", () => {

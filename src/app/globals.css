@@ -322,6 +322,21 @@
   color: #e84e9e;
 }
 
+/* Storefront filter sheet. The popup itself is the panel, so the filter
+   content is not a narrow white card sitting in a wider beige sheet.
+   Below 1024px it stays the full viewport: a third of a phone is too narrow
+   for the checkboxes. From 1024px the same popup is the left third, and the
+   existing dimmed overlay leaves the products page visible on the right.
+   inset-0 pins both edges, so right has to be released or the width is ignored. */
+@media (min-width: 1024px) {
+  [data-slot="sheet-content"][data-panel-width="left-third"] {
+    left: 0 !important;
+    right: auto !important;
+    width: 33.333vw !important;
+    max-width: 33.333vw !important;
+  }
+}
+
 .demo-night {
   --background: #070b14;
   --foreground: #f1f5f9;

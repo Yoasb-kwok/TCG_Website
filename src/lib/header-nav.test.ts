@@ -9,6 +9,10 @@ describe("storefront header nav", () => {
       ["寶可夢", "符文戰場", "商品", "最新預訂", "會員計劃", "卡牌服務"],
     );
     assert.equal(HEADER_NAV.find((item) => item.id === "pokemon")?.href, "/products?game=pokemon");
+    assert.deepEqual(
+      HEADER_NAV.find((item) => item.id === "pokemon")?.children?.map((child) => child.label),
+      ["單卡", "封盒", "補充包", "禮盒", "配件"],
+    );
     assert.equal(HEADER_NAV.find((item) => item.id === "riftbound")?.href, "/products?game=league");
     assert.equal(HEADER_NAV.find((item) => item.id === "riftbound")?.comingSoon, true);
     assert.equal(HEADER_NAV.find((item) => item.id === "products")?.href, "/products");

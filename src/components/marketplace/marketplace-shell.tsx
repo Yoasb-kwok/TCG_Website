@@ -315,7 +315,7 @@ export function MarketplaceShell({
               />
               <SheetContent
                 side="left"
-                fillViewport
+                panelWidth="left-third"
                 closeClassName="text-trtcg-ink hover:bg-trtcg-paper"
                 className="gap-0 border-0 bg-trtcg-surface text-trtcg-ink shadow-none"
               >

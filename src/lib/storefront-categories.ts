@@ -54,6 +54,19 @@ const TYPE_LABELS: Record<string, string> = {
   FOOD_BEVERAGE: "飲品／零食",
 };
 
+/** Catalog rows and admin options stay. Storefront menus and filter lists omit these. */
+const HIDDEN_STOREFRONT_TYPE_VALUES = new Set(["FOOD_BEVERAGE"]);
+
+function compactCategoryLabel(label: string): string {
+  return label.replace(/\s+/g, "").replace(/[／/|]/g, "");
+}
+
+export function isHiddenStorefrontProductType(value: string, label?: string | null): boolean {
+  if (HIDDEN_STOREFRONT_TYPE_VALUES.has(value.trim())) return true;
+  const compact = compactCategoryLabel(label ?? "");
+  return compact === "飲品零食" || compact === "零食飲品";
+}
+
 const LANGUAGE_ORDER = ["zh-HK", "zh-TW", "zh", "en", "ja"] as const;
 
 const LANGUAGE_LABELS: Record<string, string> = {
@@ -166,9 +179,11 @@ function seriesLinks(source: PokemonCategorySource): StorefrontCategoryLink[] {
  */
 export function buildPokemonL2Categories(source: PokemonCategorySource = {}): StorefrontCategoryLink[] {
   const links: StorefrontCategoryLink[] = [
-    ...ordered(source.types ?? [], TYPE_ORDER).map((value) =>
-      categoryLink("type", value, productTypeLabel(value, source.typeLabels), { type: value }),
-    ),
+    ...ordered(source.types ?? [], TYPE_ORDER)
+      .filter((value) => !isHiddenStorefrontProductType(value, productTypeLabel(value, source.typeLabels)))
+      .map((value) =>
+        categoryLink("type", value, productTypeLabel(value, source.typeLabels), { type: value }),
+      ),
     ...ordered(source.languages ?? [], LANGUAGE_ORDER).map((value) =>
       categoryLink("language", value, languageLabel(value), { language: value }),
     ),

@@ -66,7 +66,11 @@ test("Pokémon accessories stay a shoppable type, not a coming-soon line", () =>
   assert.equal(accessory?.href, "/products?game=pokemon&type=ACCESSORY");
   assert.deepEqual(
     POKEMON_TYPE_LINKS.map((link) => link.label),
-    ["單卡", "封盒", "補充包", "禮盒", "配件", "飲品／零食"],
+    ["單卡", "封盒", "補充包", "禮盒", "配件"],
+  );
+  assert.equal(
+    POKEMON_TYPE_LINKS.some((link) => link.type === "FOOD_BEVERAGE" || link.label.includes("零食")),
+    false,
   );
   assert.equal(
     STOREFRONT_GAME_LINES.some((line) => line.status === "soon" && /配件|Dragon Shield|卡套/.test(line.label)),

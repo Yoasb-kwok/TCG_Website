@@ -4,6 +4,7 @@ import {
   DEFAULT_CATALOG_GAME,
   type CatalogGameSlug,
 } from "@/lib/games";
+import { isHiddenStorefrontProductType } from "@/lib/storefront-categories";
 
 export const ALL_PRODUCTS_LABEL = "全部商品";
 export const ALL_PRODUCTS_HREF = "/products";
@@ -36,9 +37,12 @@ export const STOREFRONT_GAME_LINES: readonly StorefrontGameLine[] = (
 
 /**
  * Shoppable Pokémon shelves. These are the current product types, not a
- * series tree. Accessories stay on this list.
+ * series tree. Accessories stay on this list. Snacks stay in the catalog
+ * and admin, and are omitted from the header menu and the products list.
  */
-export const POKEMON_TYPE_LINKS: readonly PokemonTypeLink[] = PRODUCT_TYPES.map((type) => ({
+export const POKEMON_TYPE_LINKS: readonly PokemonTypeLink[] = PRODUCT_TYPES.filter(
+  (type) => !isHiddenStorefrontProductType(type.value, type.label),
+).map((type) => ({
   type: type.value,
   label: type.label,
   href: `/products?game=${DEFAULT_CATALOG_GAME}&type=${type.value}`,

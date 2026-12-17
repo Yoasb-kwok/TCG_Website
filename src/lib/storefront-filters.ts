@@ -1,5 +1,5 @@
 import { getRarityTierLabel, getSetSeriesLabel, RARITY_TIERS } from "@/lib/card-taxonomy";
-import { languageLabel } from "@/lib/storefront-categories";
+import { isHiddenStorefrontProductType, languageLabel } from "@/lib/storefront-categories";
 
 export interface TaxonomyLabelSource {
   value: string;
@@ -150,7 +150,8 @@ export function buildStorefrontFilterOptions(
       .map((value) => ({
         value,
         label: taxonomyLabel(taxonomy?.productTypes, value) ?? TYPE_LABELS[value] ?? value,
-      })),
+      }))
+      .filter((option) => !isHiddenStorefrontProductType(option.value, option.label)),
     setCodes: clean(facets.setCodes)
       .sort(byRank((value) => setRank(value, taxonomy?.setCodes)))
       .map((value) => ({
