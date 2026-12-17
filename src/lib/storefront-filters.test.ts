@@ -53,7 +53,10 @@ describe("storefront filter options", () => {
       ],
     );
     assert.equal(options.rarityTiers.find((option) => option.value === "R_SHINY")?.label, "R閃");
-    assert.equal(options.rarityTiers.at(-1)?.value, "OTHER");
+    assert.deepEqual(
+      options.rarityTiers.map((option) => option.value),
+      ["SAR", "OTHER", "R_SHINY", "UR"],
+    );
     assert.deepEqual(
       options.pokemonTypes.map((option) => option.label),
       ["Darkness", "Fire"],
@@ -61,6 +64,25 @@ describe("storefront filter options", () => {
     assert.deepEqual(
       options.languages.map((option) => option.label),
       ["繁體中文版", "英文版"],
+    );
+  });
+
+  it("orders stocked rarities by the named sequence even when taxonomy indexes disagree", () => {
+    const options = buildStorefrontFilterOptions(
+      {
+        rarityTiers: ["C", "UR", "MUR", "FUR", "AR", "ACE", "R閃", "U", "MA", "RR", "R", "SR", "SAR", "OTHER", "R_SHINY"],
+      },
+      {
+        rarities: [
+          { value: "AR", label: "AR", sortIndex: 0 },
+          { value: "UR", label: "UR", sortIndex: 1 },
+          { value: "MUR", label: "MUR", sortIndex: 50 },
+        ],
+      },
+    );
+    assert.deepEqual(
+      options.rarityTiers.map((option) => option.value),
+      ["MUR", "FUR", "SAR", "SR", "AR", "RR", "R", "C", "ACE", "MA", "OTHER", "R_SHINY", "R閃", "U", "UR"],
     );
   });
 

@@ -235,6 +235,48 @@ describe("Moon Road grouping order", () => {
     assert.equal(new Set(across).size, across.length);
   });
 
+  it("orders rarity sections by the named sequence and ignores stored raritySortIndex", () => {
+    const messy: Array<[string, string, number]> = [
+      ["ar", "AR", 1],
+      ["rr", "RR", 2],
+      ["sar", "SAR", 3],
+      ["sr", "SR", 4],
+      ["ur", "UR", 5],
+      ["mur", "MUR", 99],
+      ["fur", "FUR", 99],
+      ["r", "R", 99],
+      ["u", "U", 99],
+      ["c", "C", 99],
+      ["ace", "ACE", 0],
+      ["ma", "MA", 0],
+      ["shiny", "R閃", 0],
+    ];
+    const cards = messy.map(([id, rarityTier, raritySortIndex], index) =>
+      card({
+        id,
+        setCode: "M6a",
+        cardSet: "30th CELEBRATION",
+        cardNumber: `${index + 1}/103`,
+        rarityTier,
+        raritySortIndex: Number(raritySortIndex),
+      }),
+    );
+    const blank = card({
+      id: "blank",
+      setCode: "M6a",
+      cardSet: "30th CELEBRATION",
+      cardNumber: "99/103",
+      rarity: null,
+      rarityTier: null,
+      raritySortIndex: 0,
+    });
+    const ordered = sortSinglesForStorefront([...cards, blank], "newest");
+    assert.deepEqual(
+      ordered.map((item) => item.id),
+      ["mur", "fur", "sar", "sr", "ar", "rr", "r", "c", "ace", "ma", "shiny", "u", "ur", "blank"],
+    );
+  });
+
   it("continues one group onto the next page instead of starting it again later", () => {
     const series = Array.from({ length: 5 }, (_, index) =>
       card({

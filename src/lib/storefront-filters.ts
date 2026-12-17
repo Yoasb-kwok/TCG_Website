@@ -1,4 +1,5 @@
-import { getRarityTierLabel, getSetSeriesLabel, RARITY_TIERS } from "@/lib/card-taxonomy";
+import { getRarityTierLabel, getSetSeriesLabel } from "@/lib/card-taxonomy";
+import { compareRarityLabels } from "@/lib/rarity-order";
 import { isHiddenStorefrontProductType, languageLabel } from "@/lib/storefront-categories";
 
 export interface TaxonomyLabelSource {
@@ -108,14 +109,6 @@ function setRank(value: string, taxonomy?: TaxonomyLabelSource[] | null): number
   return 1_000;
 }
 
-function rarityRank(value: string, taxonomy?: TaxonomyLabelSource[] | null): number {
-  if (value.toUpperCase() === "OTHER") return 10_000;
-  const fromTaxonomy = taxonomyRank(taxonomy, value);
-  if (fromTaxonomy != null) return fromTaxonomy;
-  const known = RARITY_TIERS.find((tier) => tier.value === value);
-  return known ? 100 + known.sortIndex : 1_000;
-}
-
 function languageRank(value: string): number {
   const index = LANGUAGE_ORDER.indexOf(value as (typeof LANGUAGE_ORDER)[number]);
   return index === -1 ? 100 : index;
@@ -127,8 +120,9 @@ function attributeRank(value: string, taxonomy?: TaxonomyLabelSource[] | null): 
 }
 
 /**
- * Left-column options. Catalog facets decide what exists; taxonomy only renames
- * and orders a value we already stock. Empty groups are empty arrays.
+ * Left-column options. Catalog facets decide what exists; taxonomy renames a
+ * value we already stock and orders series, type, and attribute. Rarity options
+ * use the code order, not the taxonomy sort index. Empty groups are empty arrays.
  */
 export function buildStorefrontFilterOptions(
   facets: CatalogFilterFacets,
@@ -159,7 +153,7 @@ export function buildStorefrontFilterOptions(
         label: taxonomyLabel(taxonomy?.setCodes, value) ?? getSetSeriesLabel(value),
       })),
     rarityTiers: raritySource
-      .sort(byRank((value) => rarityRank(value, taxonomy?.rarities)))
+      .sort(compareRarityLabels)
       .map((value) => ({
         value,
         label: taxonomyLabel(taxonomy?.rarities, value) ?? getRarityTierLabel(value),
