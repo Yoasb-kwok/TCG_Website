@@ -117,8 +117,6 @@ export function FilterPanel({
 
   return (
     <aside className={cn("flex w-full flex-col gap-6 rounded-[16px] bg-white p-6 xl:w-[248px]", className)}>
-      <h2 className="text-[20px] font-medium leading-[1.45] text-trtcg-ink">篩選</h2>
-
       {showSort ? (
         <label className="flex flex-col gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
           排序
