@@ -91,6 +91,9 @@ export function PosReceiving() {
   const [quantity, setQuantity] = useState("1");
   const [unitCost, setUnitCost] = useState("");
   const [unitPrice, setUnitPrice] = useState("");
+  const [updatePrice, setUpdatePrice] = useState(false);
+  const [lotCode, setLotCode] = useState("");
+  const [notice, setNotice] = useState("");
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -166,7 +169,10 @@ export function PosReceiving() {
     setQuantity("1");
     setUnitCost("");
     setUnitPrice(next && next.price > 0 ? String(next.price) : "");
+    setUpdatePrice(false);
+    setLotCode("");
     setError("");
+    setNotice("");
   };
 
   const openInbound = () => {
@@ -181,7 +187,9 @@ export function PosReceiving() {
   const receive = async () => {
     if (!selected || !variant) return;
     setError("");
+    setNotice("");
     setPending(true);
+    const keepPrice = variant.price > 0 && !updatePrice;
     try {
       const res = await fetch("/api/pos/receipts", {
         method: "POST",
@@ -193,7 +201,9 @@ export function PosReceiving() {
           sku: variant.sku,
           quantity: qty,
           unitCost: cost,
-          unitPrice: Number(unitPrice),
+          unitPrice: keepPrice ? variant.price : Number(unitPrice),
+          updateSellingPrice: variant.price > 0 ? updatePrice : true,
+          lotCode: lotCode.trim() || null,
         }),
       });
       const data = (await res.json()) as { error?: string };
@@ -201,8 +211,21 @@ export function PosReceiving() {
         setError(data.error ?? "未能入貨");
         return;
       }
+      const tagged = lotCode.trim();
+      const kept = variant.price > 0 && !updatePrice;
+      setNotice(
+        [
+          "已入庫",
+          tagged ? `批次標籤 ${tagged}` : "",
+          kept ? `售價維持 ${formatPrice(variant.price)}` : "",
+        ]
+          .filter(Boolean)
+          .join("。") + "。",
+      );
       setQuantity("1");
       setUnitCost("");
+      setLotCode("");
+      setUpdatePrice(false);
       setPage(1);
       setRefreshKey((current) => current + 1);
       await loadReceipts();
@@ -231,7 +254,7 @@ export function PosReceiving() {
       };
       const match = data.match;
       if (!match) {
-        setError("沒有完全相符嘅條碼或 SKU。卡表如果有這張，請先在後台上架，再入貨。");
+        setError("沒有完全相符嘅條碼、SKU 或批次標籤。卡表如果有這張，請先在後台上架，再入貨。");
         return;
       }
       setProducts((current) =>
@@ -434,7 +457,7 @@ export function PosReceiving() {
                 <p className="text-[13px] text-[#706c68]">
                   {variant
                     ? `目前庫存 ${variant.stock} · 最近更新今天`
-                    : "從左邊表格揀已上架貨品，再填數量、成本同售價。"}
+                    : "從左邊表格揀已上架貨品，再填數量同成本。已有售價的貨品不會因這次成本而改價。"}
                 </p>
               </div>
               {selected && variant ? (
@@ -467,20 +490,58 @@ export function PosReceiving() {
                       className={cn(fieldClass, "mt-1.5")}
                     />
                   </label>
+                  {variant.price > 0 && !updatePrice ? (
+                    <div className="rounded-[12px] bg-white/70 px-3 py-2 text-[13px]">
+                      <p className="font-bold">售價維持 {formatPrice(variant.price)}</p>
+                      <p className="mt-1 text-[#706c68]">來貨成本可以不同，不會自動改這件貨的售價。</p>
+                      <label className="mt-2 flex items-center gap-2 font-bold">
+                        <input
+                          type="checkbox"
+                          checked={updatePrice}
+                          onChange={(event) => {
+                            setUpdatePrice(event.target.checked);
+                            if (event.target.checked) setUnitPrice(String(variant.price));
+                          }}
+                        />
+                        同時更新售價
+                      </label>
+                    </div>
+                  ) : (
+                    <label className="block text-[13px] font-bold">
+                      售價
+                      <input
+                        inputMode="decimal"
+                        value={unitPrice}
+                        onChange={(event) => setUnitPrice(event.target.value)}
+                        placeholder="上架售價"
+                        className={cn(fieldClass, "mt-1.5")}
+                      />
+                      {variant.price > 0 ? (
+                        <button
+                          type="button"
+                          className="mt-1 font-bold text-[#706c68]"
+                          onClick={() => setUpdatePrice(false)}
+                        >
+                          取消改價
+                        </button>
+                      ) : null}
+                    </label>
+                  )}
                   <label className="block text-[13px] font-bold">
-                    售價
+                    批次標籤（可留空）
                     <input
-                      inputMode="decimal"
-                      value={unitPrice}
-                      onChange={(event) => setUnitPrice(event.target.value)}
-                      placeholder="上架售價"
+                      value={lotCode}
+                      onChange={(event) => setLotCode(event.target.value)}
+                      placeholder="這批來貨自己的標籤或代碼"
                       className={cn(fieldClass, "mt-1.5")}
+                      autoComplete="off"
                     />
                   </label>
                   <div className="flex items-center justify-between text-[14px]">
                     <span>今次成本</span>
                     <span className="text-[18px] font-bold tabular-nums">{formatPrice(totalCost)}</span>
                   </div>
+                  {notice && <p className="text-[14px] font-bold text-[#166534]">{notice}</p>}
                   {error && <p className="text-[14px] font-bold text-[#9a3412]">{error}</p>}
                   <button
                     type="button"
@@ -490,9 +551,10 @@ export function PosReceiving() {
                       unitCost.trim() === "" ||
                       !Number.isFinite(cost) ||
                       cost < 0 ||
-                      unitPrice.trim() === "" ||
-                      !Number.isFinite(Number(unitPrice)) ||
-                      Number(unitPrice) < 0
+                      ((variant.price <= 0 || updatePrice) &&
+                        (unitPrice.trim() === "" ||
+                          !Number.isFinite(Number(unitPrice)) ||
+                          Number(unitPrice) < 0))
                     }
                     onClick={receive}
                     className={cn(posBlackBtn, "w-full")}

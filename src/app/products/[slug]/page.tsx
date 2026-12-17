@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductDetail } from "@/components/marketplace/product-detail";
 import { getProductBySlug } from "@/lib/products";
+import { singleCardDisplayName, storedSingleTypeLabel } from "@/lib/single-display-name";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -11,9 +12,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const product = await getProductBySlug(slug);
   if (!product) return { title: "找不到商品" };
+  const title = singleCardDisplayName(product, storedSingleTypeLabel(product));
   return {
-    title: product.name,
-    description: product.description ?? product.name,
+    title,
+    description: product.description ?? title,
   };
 }
 

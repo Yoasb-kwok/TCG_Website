@@ -14,6 +14,7 @@ import { formatPrice } from "@/lib/format";
 import { cartDraftFromProduct, variantAvailabilityLabel } from "@/lib/phase2/storefront-copy";
 import { showsProductCondition } from "@/lib/product-condition";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
+import { singleCardDisplayName, storedSingleTypeLabel } from "@/lib/single-display-name";
 import type { ProductWithVariants } from "@/lib/types";
 import { useCart } from "@/providers/cart-provider";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,7 @@ export function ProductDetail({
   const inStock = Boolean(variant && variant.stock > 0);
   const purchasable = Boolean(variant && variant.price > 0 && (preorder || variant.stock > 0));
 
+  const displayName = singleCardDisplayName(product, storedSingleTypeLabel(product, labelFor));
   const categoryLabel = product.cardCategory?.trim()
     ? cardCategoryDisplayLabel(product.cardCategory, labelFor("CARD_CATEGORY", product.cardCategory))
     : null;
@@ -87,7 +89,7 @@ export function ProductDetail({
               <div className="flex aspect-[440/580] w-full max-w-[440px] items-center justify-center">
                 <SafeProductImage
                   src={image?.url}
-                  alt={image?.alt || product.name}
+                  alt={image?.alt || displayName}
                   width={440}
                   height={580}
                   className="h-full w-full object-contain"
@@ -129,7 +131,7 @@ export function ProductDetail({
               </div>
             )}
 
-            <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">{product.name}</h1>
+            <h1 className="text-[40px] font-medium leading-[1.3] text-trtcg-ink">{displayName}</h1>
             {meta.length > 0 && (
               <p className="text-[13px] leading-[1.6] text-trtcg-muted">{meta.join(" · ")}</p>
             )}
@@ -223,7 +225,7 @@ export function ProductDetail({
           <div className="relative aspect-[3/4] overflow-hidden rounded-lg border border-border bg-muted">
             <SafeProductImage
               src={image?.url}
-              alt={image?.alt || product.name}
+              alt={image?.alt || displayName}
               fill
               className="object-contain p-4"
               sizes="(max-width: 768px) 100vw, 480px"
@@ -265,7 +267,7 @@ export function ProductDetail({
             )}
           </div>
 
-          <h1 className="mt-3 text-2xl font-bold text-foreground">{product.name}</h1>
+          <h1 className="mt-3 text-2xl font-bold text-foreground">{displayName}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{meta.join(" · ")}</p>
 
           {product.pokemonType && (
