@@ -97,6 +97,14 @@ export interface ProductsResponse {
    * 只在單卡列表出現。
    */
   seriesNames?: Record<string, string>;
+  /**
+   * Stored Product.setCode and Product.rarityTier that can match a POS filter.
+   * Present only when the request asks for stocked choices.
+   */
+  stocked?: {
+    setCodes: string[];
+    rarityTiers: string[];
+  };
 }
 
 export type ProductSort =

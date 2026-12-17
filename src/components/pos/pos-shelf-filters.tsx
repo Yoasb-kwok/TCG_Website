@@ -1,27 +1,62 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import styles from "@/components/pos/pos-sell.module.css";
 import { posChip, posKindLabel, posSelectClass } from "@/components/pos/pos-ui";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { PRODUCT_TYPES } from "@/lib/constants";
-import { fallbackTaxonomyGroups } from "@/lib/taxonomy-fallback";
+import { labelStockedChoices, type PosChoiceLabel } from "@/lib/pos-catalog-filter";
 import { cn } from "@/lib/utils";
 
 const KINDS = [{ value: "", label: "全部" }, ...PRODUCT_TYPES] as const;
 
-function choice(item: { value: string; label: string }) {
-  return { value: item.value, label: item.label };
+type StockedValues = { setCodes: string[]; rarityTiers: string[] };
+
+const EMPTY_STOCKED: StockedValues = { setCodes: [], rarityTiers: [] };
+
+let cachedStocked: StockedValues | null = null;
+let stockedRequest: Promise<StockedValues> | null = null;
+
+function loadStockedChoices(): Promise<StockedValues> {
+  if (cachedStocked) return Promise.resolve(cachedStocked);
+  if (!stockedRequest) {
+    stockedRequest = fetch("/api/products?page=1&pageSize=1&stocked=1")
+      .then((response) => response.json())
+      .then((data: { stocked?: StockedValues }) => {
+        cachedStocked = {
+          setCodes: data.stocked?.setCodes ?? [],
+          rarityTiers: data.stocked?.rarityTiers ?? [],
+        };
+        return cachedStocked;
+      })
+      .catch(() => {
+        stockedRequest = null;
+        return EMPTY_STOCKED;
+      });
+  }
+  return stockedRequest;
 }
 
-/** Live taxonomy when it has loaded. Otherwise the existing product-seed series and rarities. */
+/** Series and rarity values stored on listed products. Taxonomy only supplies the label. */
 export function usePosTaxonomyChoices() {
   const { options } = usePublicTaxonomy();
-  const series = options("SET_CODE").filter((item) => item.active);
-  const rarities = options("RARITY").filter((item) => item.active);
-  const seeded = series.length === 0 || rarities.length === 0 ? fallbackTaxonomyGroups() : null;
+  const [stocked, setStocked] = useState<StockedValues>(cachedStocked ?? EMPTY_STOCKED);
+
+  useEffect(() => {
+    let active = true;
+    loadStockedChoices().then((next) => {
+      if (active) setStocked(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const seriesLabels: PosChoiceLabel[] = options("SET_CODE");
+  const rarityLabels: PosChoiceLabel[] = options("RARITY");
   return {
-    series: (series.length > 0 ? series : (seeded?.SET_CODE ?? [])).map(choice),
-    rarities: (rarities.length > 0 ? rarities : (seeded?.RARITY ?? [])).map(choice),
+    series: labelStockedChoices(stocked.setCodes, seriesLabels),
+    rarities: labelStockedChoices(stocked.rarityTiers, rarityLabels),
   };
 }
 
