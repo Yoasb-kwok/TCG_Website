@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { HEADER_NAV, headerNavItemCurrent } from "./header-nav";
+import { HEADER_NAV, headerNavItemCurrent, visibleHeaderNav } from "./header-nav";
 
 describe("storefront header nav", () => {
   it("lists the agreed columns and no invented pages", () => {
@@ -32,6 +32,43 @@ describe("storefront header nav", () => {
     assert.equal(labels.includes("店賽"), false);
     assert.equal(labels.includes("攻略與消息"), false);
     assert.equal(labels.includes("寄賣卡牌"), false);
+  });
+
+  it("hides a header game or product type only after that row is inactive", () => {
+    assert.deepEqual(
+      visibleHeaderNav().map((item) => item.label),
+      HEADER_NAV.map((item) => item.label),
+    );
+    assert.deepEqual(
+      visibleHeaderNav().find((item) => item.id === "pokemon")?.children?.map((child) => child.label),
+      ["單卡", "封盒", "補充包", "禮盒", "配件"],
+    );
+
+    const withoutPokemon = visibleHeaderNav({ games: [{ value: "pokemon", active: false }] });
+    assert.equal(
+      withoutPokemon.some((item) => item.id === "pokemon"),
+      false,
+    );
+    assert.equal(
+      withoutPokemon.some((item) => item.id === "riftbound"),
+      true,
+    );
+    assert.equal(
+      withoutPokemon.some((item) => item.label === "卡牌服務"),
+      true,
+    );
+
+    const withoutRift = visibleHeaderNav({ games: [{ value: "league", active: false }] });
+    assert.equal(
+      withoutRift.some((item) => item.id === "riftbound"),
+      false,
+    );
+    assert.deepEqual(
+      visibleHeaderNav({ productTypes: [{ value: "GIFT_BOX", active: false }] })
+        .find((item) => item.id === "pokemon")
+        ?.children?.map((child) => child.label),
+      ["單卡", "封盒", "補充包", "配件"],
+    );
   });
 
   it("marks the live section without treating 符文戰場 as a product shelf", () => {

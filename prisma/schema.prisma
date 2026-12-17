@@ -97,6 +97,8 @@ enum TaxonomyKind {
   CARD_CATEGORY
   POKEMON_ATTRIBUTE
   PRODUCT_TYPE
+  GAME
+  LANGUAGE
 }
 
 model TaxonomyOption {

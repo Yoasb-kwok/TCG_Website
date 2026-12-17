@@ -86,6 +86,29 @@ test("an empty catalog falls back instead of rendering a blank menu", () => {
   );
 });
 
+test("an inactive row hides that category and does not restore the fallback menu", () => {
+  const links = buildPokemonL2Categories({
+    types: ["SINGLE", "ACCESSORY"],
+    languages: ["zh-HK", "en"],
+    setCodes: ["M6a", "SV8aF"],
+    typeLabels: [{ value: "ACCESSORY", label: "配件", active: false }],
+    languageLabels: [{ value: "en", label: "英文版", active: false }],
+    setLabels: [{ value: "m6a", label: "M6a", active: false }],
+  });
+
+  assert.deepEqual(
+    links.map((item) => item.label),
+    ["單卡", "繁體中文版", "SV8aF"],
+  );
+  assert.deepEqual(
+    buildPokemonL2Categories({
+      types: ["SINGLE"],
+      typeLabels: [{ value: "SINGLE", label: "單卡", active: false }],
+    }),
+    [],
+  );
+});
+
 test("snacks stay out of the Pokémon category list", () => {
   const links = buildPokemonL2Categories({
     types: ["ACCESSORY", "FOOD_BEVERAGE", "SINGLE"],

@@ -1,5 +1,6 @@
 import { getRarityTierLabel, getSetSeriesLabel, RARITY_TIERS } from "@/lib/card-taxonomy";
 import { isHiddenStorefrontProductType, languageLabel } from "@/lib/storefront-categories";
+import { isStorefrontOptionHidden } from "@/lib/storefront-visibility";
 
 export interface TaxonomyLabelSource {
   value: string;
@@ -126,9 +127,14 @@ function attributeRank(value: string, taxonomy?: TaxonomyLabelSource[] | null): 
   return fromTaxonomy ?? 1_000;
 }
 
+function keepVisible(values: string[], rows?: TaxonomyLabelSource[] | null): string[] {
+  return values.filter((value) => !isStorefrontOptionHidden(rows, value));
+}
+
 /**
- * Left-column options. Catalog facets decide what exists; taxonomy only renames
- * and orders a value we already stock. Empty groups are empty arrays.
+ * Left-column options. Catalog facets decide what exists. Taxonomy renames and
+ * orders a stocked value, and a row with active false hides that choice.
+ * A value with no taxonomy row stays visible. Empty groups are empty arrays.
  */
 export function buildStorefrontFilterOptions(
   facets: CatalogFilterFacets,
@@ -137,34 +143,35 @@ export function buildStorefrontFilterOptions(
     setCodes?: TaxonomyLabelSource[] | null;
     rarities?: TaxonomyLabelSource[] | null;
     pokemonAttributes?: TaxonomyLabelSource[] | null;
+    languages?: TaxonomyLabelSource[] | null;
   },
 ): StorefrontFilterOptions {
   const raritySource = clean(facets.rarityTiers).length
     ? clean(facets.rarityTiers)
     : clean(facets.rarities);
-  const languages = clean(facets.languages);
+  const languages = keepVisible(clean(facets.languages), taxonomy?.languages);
 
   return {
-    types: clean(facets.types)
+    types: keepVisible(clean(facets.types), taxonomy?.productTypes)
       .sort(byRank((value) => typeRank(value, taxonomy?.productTypes)))
       .map((value) => ({
         value,
         label: taxonomyLabel(taxonomy?.productTypes, value) ?? TYPE_LABELS[value] ?? value,
       }))
       .filter((option) => !isHiddenStorefrontProductType(option.value, option.label)),
-    setCodes: clean(facets.setCodes)
+    setCodes: keepVisible(clean(facets.setCodes), taxonomy?.setCodes)
       .sort(byRank((value) => setRank(value, taxonomy?.setCodes)))
       .map((value) => ({
         value,
         label: taxonomyLabel(taxonomy?.setCodes, value) ?? getSetSeriesLabel(value),
       })),
-    rarityTiers: raritySource
+    rarityTiers: keepVisible(raritySource, taxonomy?.rarities)
       .sort(byRank((value) => rarityRank(value, taxonomy?.rarities)))
       .map((value) => ({
         value,
         label: taxonomyLabel(taxonomy?.rarities, value) ?? getRarityTierLabel(value),
       })),
-    pokemonTypes: clean(facets.pokemonTypes)
+    pokemonTypes: keepVisible(clean(facets.pokemonTypes), taxonomy?.pokemonAttributes)
       .sort(byRank((value) => attributeRank(value, taxonomy?.pokemonAttributes)))
       .map((value) => ({
         value,
@@ -174,7 +181,7 @@ export function buildStorefrontFilterOptions(
       languages.length > 1
         ? languages.sort(byRank(languageRank)).map((value) => ({
             value,
-            label: languageLabel(value),
+            label: taxonomyLabel(taxonomy?.languages, value) ?? languageLabel(value),
           }))
         : [],
   };

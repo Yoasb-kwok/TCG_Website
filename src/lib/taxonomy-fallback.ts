@@ -1,4 +1,8 @@
 import { PRODUCT_TYPES } from "@/lib/constants";
+import {
+  storefrontGameTaxonomyRows,
+  storefrontLanguageTaxonomyRows,
+} from "@/lib/storefront-filter-taxonomy";
 import { DEFAULT_TAXONOMY_ROWS } from "@/lib/taxonomy-defaults";
 import { LIVE_RARITIES, LIVE_SET_CODES } from "@/lib/taxonomy-product-seed";
 import type { TaxonomyKind, TaxonomyOptionDto } from "@/lib/taxonomy-types";
@@ -15,6 +19,7 @@ export interface TaxonomySupplements {
   attributes: string[];
   productTypes: TaxonomyLabelValue[];
   cardNumbers: { parent: string; value: string }[];
+  languages: string[];
 }
 
 export const EMPTY_TAXONOMY_SUPPLEMENTS: TaxonomySupplements = {
@@ -24,6 +29,7 @@ export const EMPTY_TAXONOMY_SUPPLEMENTS: TaxonomySupplements = {
   attributes: [],
   productTypes: [],
   cardNumbers: [],
+  languages: [],
 };
 
 type Grouped = Record<TaxonomyKind, TaxonomyOptionDto[]>;
@@ -36,6 +42,8 @@ function emptyGroups(): Grouped {
     CARD_CATEGORY: [],
     POKEMON_ATTRIBUTE: [],
     PRODUCT_TYPE: [],
+    GAME: [],
+    LANGUAGE: [],
   };
 }
 
@@ -144,6 +152,13 @@ export function supplementTaxonomyGroups(
       label: card.value,
       parent: card.parent,
     })),
+  );
+
+  next.GAME = addMissing(next.GAME, "GAME", storefrontGameTaxonomyRows());
+  next.LANGUAGE = addMissing(
+    next.LANGUAGE,
+    "LANGUAGE",
+    storefrontLanguageTaxonomyRows(supplements.languages),
   );
 
   return next;

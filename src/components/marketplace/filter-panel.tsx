@@ -95,6 +95,7 @@ export function FilterPanel({
     setCodes: grouped.SET_CODE,
     rarities: grouped.RARITY,
     pokemonAttributes: grouped.POKEMON_ATTRIBUTE,
+    languages: grouped.LANGUAGE,
   });
 
   const toggleArray = (

@@ -12,6 +12,8 @@ const EMPTY: GroupedTaxonomy = {
   CARD_CATEGORY: [],
   POKEMON_ATTRIBUTE: [],
   PRODUCT_TYPE: [],
+  GAME: [],
+  LANGUAGE: [],
 };
 
 let cachedTaxonomy: GroupedTaxonomy | null = null;

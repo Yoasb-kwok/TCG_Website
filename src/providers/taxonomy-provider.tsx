@@ -29,6 +29,8 @@ const EMPTY: GroupedTaxonomy = {
   CARD_CATEGORY: [],
   POKEMON_ATTRIBUTE: [],
   PRODUCT_TYPE: [],
+  GAME: [],
+  LANGUAGE: [],
 };
 
 const TaxonomyContext = createContext<TaxonomyContextValue | null>(null);

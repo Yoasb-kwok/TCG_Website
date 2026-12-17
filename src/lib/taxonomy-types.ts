@@ -4,7 +4,9 @@ export type TaxonomyKind =
   | "CARD_NUMBER"
   | "CARD_CATEGORY"
   | "POKEMON_ATTRIBUTE"
-  | "PRODUCT_TYPE";
+  | "PRODUCT_TYPE"
+  | "GAME"
+  | "LANGUAGE";
 
 export interface TaxonomyOptionDto {
   id: string;
@@ -52,6 +54,16 @@ export const TAXONOMY_KIND_META: Record<
     valueHint: "BOOSTER_PACK",
     labelHint: "補充包",
   },
+  GAME: {
+    label: "遊戲",
+    valueHint: "pokemon",
+    labelHint: "Pokémon TCG",
+  },
+  LANGUAGE: {
+    label: "語言",
+    valueHint: "zh-HK",
+    labelHint: "繁體中文版",
+  },
 };
 
 export const ALL_TAXONOMY_KINDS: TaxonomyKind[] = [
@@ -61,4 +73,6 @@ export const ALL_TAXONOMY_KINDS: TaxonomyKind[] = [
   "CARD_CATEGORY",
   "POKEMON_ATTRIBUTE",
   "PRODUCT_TYPE",
+  "GAME",
+  "LANGUAGE",
 ];

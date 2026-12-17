@@ -5,6 +5,10 @@ import {
   type CatalogGameSlug,
 } from "@/lib/games";
 import { isHiddenStorefrontProductType } from "@/lib/storefront-categories";
+import {
+  isStorefrontOptionHidden,
+  type StorefrontVisibilityRow,
+} from "@/lib/storefront-visibility";
 
 export const ALL_PRODUCTS_LABEL = "全部商品";
 export const ALL_PRODUCTS_HREF = "/products";
@@ -47,3 +51,17 @@ export const POKEMON_TYPE_LINKS: readonly PokemonTypeLink[] = PRODUCT_TYPES.filt
   label: type.label,
   href: `/products?game=${DEFAULT_CATALOG_GAME}&type=${type.value}`,
 }));
+
+/** Game lines stay listed until an admin marks that slug inactive. */
+export function visibleStorefrontGameLines(
+  games?: StorefrontVisibilityRow[] | null,
+): StorefrontGameLine[] {
+  return STOREFRONT_GAME_LINES.filter((line) => !isStorefrontOptionHidden(games, line.slug));
+}
+
+/** Pokémon shelves stay listed until an admin marks that product type inactive. */
+export function visiblePokemonTypeLinks(
+  productTypes?: StorefrontVisibilityRow[] | null,
+): PokemonTypeLink[] {
+  return POKEMON_TYPE_LINKS.filter((link) => !isStorefrontOptionHidden(productTypes, link.type));
+}

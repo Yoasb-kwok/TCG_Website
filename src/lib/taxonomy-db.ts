@@ -1,6 +1,11 @@
 import { generateCardNumberRange, replaceCardNumberSuffix, cardNumberLabel } from "@/lib/card-number-format";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import {
+  parseFallbackTaxonomyId,
+  storefrontGameTaxonomyRows,
+  storefrontLanguageTaxonomyRows,
+} from "@/lib/storefront-filter-taxonomy";
+import {
   supplementTaxonomyGroups,
   type TaxonomySupplements,
 } from "@/lib/taxonomy-fallback";
@@ -71,7 +76,6 @@ export async function ensureProductTypeTaxonomy() {
         data: {
           label: row.label,
           sortIndex: row.sortIndex,
-          active: true,
         },
       });
     } else {
@@ -88,9 +92,51 @@ export async function ensureProductTypeTaxonomy() {
   }
 }
 
+async function ensureKindRows(
+  kind: TaxonomyKind,
+  rows: { value: string; label: string; sortIndex: number }[],
+): Promise<number> {
+  const tx = taxonomy(getPrisma());
+  const existing = await tx.findMany({
+    where: { kind, parentValue: null },
+    select: { value: true },
+  });
+  const seen = new Set(existing.map((row) => row.value.toLocaleLowerCase("en-US")));
+  const missing: {
+    kind: TaxonomyKind;
+    value: string;
+    label: string;
+    sortIndex: number;
+    parentValue: null;
+  }[] = [];
+  for (const row of rows) {
+    const value = row.value.trim();
+    const label = row.label.trim();
+    if (!value || !label) continue;
+    const key = value.toLocaleLowerCase("en-US");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    missing.push({ kind, value, label, sortIndex: row.sortIndex, parentValue: null });
+  }
+  if (missing.length === 0) return 0;
+  const created = await tx.createMany({ data: missing, skipDuplicates: true });
+  return created.count;
+}
+
+/** Games and languages stay visible until an admin turns a row off. */
+async function ensureGameAndLanguageTaxonomy(extraLanguages: string[] = []) {
+  await ensureKindRows("GAME", storefrontGameTaxonomyRows());
+  await ensureKindRows("LANGUAGE", storefrontLanguageTaxonomyRows(extraLanguages));
+}
+
 export async function ensureDefaultTaxonomy() {
   if (!isDatabaseConfigured()) return;
   await ensureProductTypeTaxonomy();
+  try {
+    await ensureGameAndLanguageTaxonomy();
+  } catch (error) {
+    console.error("game and language taxonomy skipped", error);
+  }
 }
 
 export async function listTaxonomyOptions(
@@ -123,6 +169,7 @@ const EMPTY_OBSERVED: TaxonomySupplements = {
   attributes: [],
   productTypes: [],
   cardNumbers: [],
+  languages: [],
 };
 
 function uniqueLabels(values: Array<string | null | undefined>): { value: string; label: string }[] {
@@ -152,6 +199,7 @@ async function loadObservedTaxonomyValues(): Promise<TaxonomySupplements> {
       cardCategory: true,
       pokemonType: true,
       type: true,
+      language: true,
     },
   });
   let setRows: { code: string; nameZhTw: string | null; nameEn: string | null }[] = [];
@@ -192,6 +240,7 @@ async function loadObservedTaxonomyValues(): Promise<TaxonomySupplements> {
         value: card.collectorNumber.trim(),
       }))
       .filter((card) => card.parent && card.value),
+    languages: uniqueLabels(products.map((product) => product.language)).map((item) => item.value),
   };
 }
 
@@ -214,6 +263,8 @@ export async function listTaxonomyGrouped(
     CARD_CATEGORY: [] as TaxonomyOptionDto[],
     POKEMON_ATTRIBUTE: [] as TaxonomyOptionDto[],
     PRODUCT_TYPE: [] as TaxonomyOptionDto[],
+    GAME: [] as TaxonomyOptionDto[],
+    LANGUAGE: [] as TaxonomyOptionDto[],
   };
   for (const row of rows) {
     if (grouped[row.kind]) grouped[row.kind].push(row);
@@ -225,6 +276,25 @@ export async function listTaxonomyGrouped(
       observed = await loadObservedTaxonomyValues();
     } catch {
       observed = EMPTY_OBSERVED;
+    }
+    try {
+      const created = await ensureKindRows(
+        "LANGUAGE",
+        storefrontLanguageTaxonomyRows(observed.languages),
+      );
+      if (created > 0) {
+        const refreshed = await taxonomy(getPrisma()).findMany({
+          where: activeOnly ? { active: true } : {},
+          orderBy: [{ kind: "asc" }, { sortIndex: "asc" }, { label: "asc" }],
+        });
+        rows = refreshed.map(mapRow);
+        for (const key of Object.keys(grouped) as TaxonomyKind[]) grouped[key] = [];
+        for (const row of rows) {
+          if (grouped[row.kind]) grouped[row.kind].push(row);
+        }
+      }
+    } catch (error) {
+      console.error("observed language taxonomy skipped", error);
     }
   }
   return supplementTaxonomyGroups(grouped, observed);
@@ -318,6 +388,55 @@ export async function updateTaxonomyOption(
     }
   }
 
+  return mapRow(row);
+}
+
+/** Turns a fallback taxonomy id into a real row without changing rows that already exist. */
+export async function materializeTaxonomyOption(
+  id: string,
+  data: Partial<{
+    label: string;
+    value: string;
+    parentValue: string | null;
+    cardSuffix: string | null;
+    active: boolean;
+    sortIndex: number;
+  }>,
+) {
+  const parsed = parseFallbackTaxonomyId(id);
+  if (!parsed) throw new Error("找不到標籤");
+
+  const prisma = getPrisma();
+  const tx = taxonomy(prisma);
+  const value = (data.value ?? parsed.value).trim();
+  const parentValue =
+    data.parentValue !== undefined ? data.parentValue?.trim() || null : parsed.parentValue;
+  const existing = await tx.findFirst({
+    where: {
+      kind: parsed.kind,
+      parentValue,
+      value: { equals: value, mode: "insensitive" },
+    },
+  });
+  if (existing) {
+    return updateTaxonomyOption(existing.id, { active: data.active });
+  }
+
+  const label = (data.label ?? value).trim() || value;
+  const row = await tx.create({
+    data: {
+      kind: parsed.kind,
+      value,
+      label,
+      parentValue,
+      sortIndex: data.sortIndex ?? 0,
+      active: data.active ?? true,
+      cardSuffix:
+        parsed.kind === "SET_CODE"
+          ? data.cardSuffix?.replace(/^\//, "").trim() || null
+          : undefined,
+    },
+  });
   return mapRow(row);
 }
 
