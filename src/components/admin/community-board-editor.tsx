@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CommunityPostView } from "@/lib/community-board";
 import { readUploadResponse } from "@/lib/image-upload";
@@ -14,6 +15,7 @@ export function CommunityBoardEditor({
   initialError?: string;
   initialReady?: boolean;
 }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [posts, setPosts] = useState(initialPosts);
   const [caption, setCaption] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -109,18 +111,46 @@ export function CommunityBoardEditor({
             className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
         </label>
-        <label className="text-sm font-medium">
-          照片（可多張）
+        <div>
+          <p className="text-sm font-medium">照片（可多張）</p>
           <input
+            ref={fileRef}
             key={fileKey}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             multiple
-            className="mt-1 block w-full text-sm"
-            onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+            className="hidden"
+            aria-label="上傳圖片"
+            onChange={(event) => {
+              const next = Array.from(event.target.files ?? []);
+              setFiles(next);
+              if (next.length > 0) {
+                setError((current) => (current === "請至少選擇一張照片" ? "" : current));
+              }
+            }}
           />
-        </label>
-        {files.length > 0 ? <p className="text-sm text-muted-foreground">已選 {files.length} 張</p> : null}
+          <Button
+            type="button"
+            className="mt-2 w-full"
+            disabled={pending || !ready}
+            onClick={() => fileRef.current?.click()}
+          >
+            <Upload className="mr-1 h-4 w-4" />
+            上傳圖片
+          </Button>
+          {files.length > 0 ? (
+            <div className="mt-2 text-sm text-muted-foreground">
+              <p>已選 {files.length} 張</p>
+              <ul className="mt-1 space-y-0.5">
+                {files.map((file) => (
+                  <li key={`${file.name}-${file.lastModified}-${file.size}`} className="truncate">
+                    {file.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         <Button type="submit" disabled={pending || !ready}>
           {pending ? "發布中…" : "發布到看板"}
