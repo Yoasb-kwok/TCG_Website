@@ -7,6 +7,8 @@ import {
   COMING_SOON_LABEL,
   POKEMON_TYPE_LINKS,
   STOREFRONT_GAME_LINES,
+  visiblePokemonTypeLinks,
+  visibleStorefrontGameLines,
 } from "./storefront-game-lines";
 
 const COMING_SOON_LABELS = [
@@ -58,6 +60,33 @@ test("英雄聯盟 stays coming soon and names 符文戰場 as secondary text", 
   assert.equal(league.slug, "league");
   assert.equal(league.secondary, "符文戰場 Riftbound");
   assert.equal(isSupportedCatalogGame("league"), false);
+});
+
+test("admin can hide one game line or Pokémon shelf without hiding the rest", () => {
+  assert.deepEqual(
+    visibleStorefrontGameLines(undefined).map((line) => line.slug),
+    STOREFRONT_GAME_LINES.map((line) => line.slug),
+  );
+  assert.deepEqual(
+    visibleStorefrontGameLines([{ value: "cyberpunk", active: true }]).map((line) => line.slug),
+    STOREFRONT_GAME_LINES.map((line) => line.slug),
+  );
+  const hiddenGame = visibleStorefrontGameLines([{ value: "Cyberpunk", active: false }]);
+  assert.equal(
+    hiddenGame.some((line) => line.slug === "cyberpunk"),
+    false,
+  );
+  assert.equal(hiddenGame[0]?.slug, "pokemon");
+  assert.equal(hiddenGame.length, STOREFRONT_GAME_LINES.length - 1);
+
+  assert.deepEqual(
+    visiblePokemonTypeLinks(undefined).map((link) => link.label),
+    POKEMON_TYPE_LINKS.map((link) => link.label),
+  );
+  assert.deepEqual(
+    visiblePokemonTypeLinks([{ value: "ACCESSORY", active: false }]).map((link) => link.label),
+    ["單卡", "封盒", "補充包", "禮盒"],
+  );
 });
 
 test("Pokémon accessories stay a shoppable type, not a coming-soon line", () => {

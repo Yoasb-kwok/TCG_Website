@@ -17,8 +17,9 @@ import {
   selectStorefrontSetCode,
 } from "@/lib/storefront-filters";
 import {
+  isInStockFilterHidden,
   STOREFRONT_MAX_PRICE,
-  STOREFRONT_SORT_OPTIONS,
+  visibleStorefrontSortOptions,
   type FilterState,
 } from "@/lib/storefront-query";
 import type { ProductSort, ProductsResponse } from "@/lib/types";
@@ -90,11 +91,14 @@ export function FilterPanel({
 }: FilterPanelProps) {
   const fieldId = (name: string) => `${idPrefix}-${name}`;
   const { grouped } = usePublicTaxonomy();
+  const sortOptions = visibleStorefrontSortOptions(grouped.SORT);
+  const showInStock = !isInStockFilterHidden(grouped.IN_STOCK);
   const options = buildStorefrontFilterOptions(availableFilters, {
     productTypes: grouped.PRODUCT_TYPE,
     setCodes: grouped.SET_CODE,
     rarities: grouped.RARITY,
     pokemonAttributes: grouped.POKEMON_ATTRIBUTE,
+    languages: grouped.LANGUAGE,
   });
 
   const toggleArray = (
@@ -115,7 +119,7 @@ export function FilterPanel({
 
   return (
     <aside className={cn("flex w-full flex-col gap-6 rounded-[16px] bg-white p-6 xl:w-[248px]", className)}>
-      {showSort ? (
+      {showSort && sortOptions.length > 0 ? (
         <label className="flex flex-col gap-2 text-[14px] font-medium leading-[1.45] text-trtcg-ink">
           排序
           <select
@@ -126,7 +130,7 @@ export function FilterPanel({
             }
             className="h-10 w-full rounded-[10px] border border-trtcg-header bg-trtcg-surface px-3 text-[14px] font-medium text-trtcg-ink"
           >
-            {STOREFRONT_SORT_OPTIONS.map((option) => (
+            {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -135,16 +139,18 @@ export function FilterPanel({
         </label>
       ) : null}
 
-      <label className="flex w-full cursor-pointer items-center gap-2 py-1 text-[13px] leading-[1.6] text-trtcg-ink">
-        <input
-          id={fieldId("in-stock")}
-          type="checkbox"
-          checked={filters.inStock}
-          onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
-          className="size-3.5 shrink-0 accent-[#080808]"
-        />
-        有現貨
-      </label>
+      {showInStock ? (
+        <label className="flex w-full cursor-pointer items-center gap-2 py-1 text-[13px] leading-[1.6] text-trtcg-ink">
+          <input
+            id={fieldId("in-stock")}
+            type="checkbox"
+            checked={filters.inStock}
+            onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
+            className="size-3.5 shrink-0 accent-[#080808]"
+          />
+          有現貨
+        </label>
+      ) : null}
 
       <Accordion multiple defaultValue={openByDefault} className="gap-6">
         {options.types.length > 0 ? (

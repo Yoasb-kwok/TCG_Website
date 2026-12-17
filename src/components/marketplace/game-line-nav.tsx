@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import {
   ALL_PRODUCTS_HREF,
   ALL_PRODUCTS_LABEL,
-  POKEMON_TYPE_LINKS,
-  STOREFRONT_GAME_LINES,
+  visiblePokemonTypeLinks,
+  visibleStorefrontGameLines,
 } from "@/lib/storefront-game-lines";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,9 @@ export function GameLineNav({
   listClassName?: string;
 }) {
   const searchParams = useSearchParams();
+  const { grouped } = usePublicTaxonomy();
+  const gameLines = visibleStorefrontGameLines(grouped.GAME);
+  const typeLinks = visiblePokemonTypeLinks(grouped.PRODUCT_TYPE);
   const game = searchParams.get("game")?.trim().toLowerCase() ?? "";
   const type = searchParams.get("type")?.trim() ?? "";
   const narrowed =
@@ -52,7 +56,7 @@ export function GameLineNav({
             onNavigate={onNavigate}
           />
         </li>
-        {STOREFRONT_GAME_LINES.map((line) => {
+        {gameLines.map((line) => {
           const current = game === line.slug && !type;
           if (line.slug !== "pokemon") {
             return (
@@ -84,23 +88,25 @@ export function GameLineNav({
                   className="flex-1"
                   bare
                 />
-                <button
-                  type="button"
-                  className="px-3 text-trtcg-muted hover:text-trtcg-ink"
-                  aria-expanded={expanded}
-                  aria-controls={typesId}
-                  aria-label={expanded ? "收合 Pokémon TCG 分類" : "展開 Pokémon TCG 分類"}
-                  onClick={() => setExpanded((open) => !open)}
-                >
-                  <ChevronRight
-                    className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")}
-                    aria-hidden="true"
-                  />
-                </button>
+                {typeLinks.length > 0 ? (
+                  <button
+                    type="button"
+                    className="px-3 text-trtcg-muted hover:text-trtcg-ink"
+                    aria-expanded={expanded}
+                    aria-controls={typesId}
+                    aria-label={expanded ? "收合 Pokémon TCG 分類" : "展開 Pokémon TCG 分類"}
+                    onClick={() => setExpanded((open) => !open)}
+                  >
+                    <ChevronRight
+                      className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
               </div>
-              {expanded ? (
+              {expanded && typeLinks.length > 0 ? (
                 <ul id={typesId} className="border-l border-trtcg-line/80 py-1 pl-3">
-                  {POKEMON_TYPE_LINKS.map((link) => (
+                  {typeLinks.map((link) => (
                     <li key={link.type}>
                       <GameLineLink
                         href={link.href}

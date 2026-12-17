@@ -1,4 +1,5 @@
 import { CATALOG_GAMES, DEFAULT_CATALOG_GAME } from "@/lib/games";
+import { isStorefrontOptionHidden } from "@/lib/storefront-visibility";
 
 export type StorefrontCategoryGroup = "type" | "language" | "series";
 
@@ -28,6 +29,7 @@ export interface PokemonCategorySource {
   setCodes?: string[] | null;
   typeLabels?: TaxonomyLabel[] | null;
   setLabels?: TaxonomyLabel[] | null;
+  languageLabels?: TaxonomyLabel[] | null;
   catalogSets?: CatalogSeriesSource[] | null;
 }
 
@@ -134,6 +136,18 @@ function remember(seen: Set<string>, value: string | null | undefined): boolean 
   return true;
 }
 
+function sourceHasEntries(source: PokemonCategorySource): boolean {
+  const filled = (values?: Array<string | null | undefined> | null) =>
+    (values ?? []).some((value) => value?.trim());
+  return (
+    filled(source.types) ||
+    filled(source.languages) ||
+    filled(source.cardSets) ||
+    filled(source.setCodes) ||
+    (source.catalogSets ?? []).some((set) => set.code?.trim())
+  );
+}
+
 function seriesLinks(source: PokemonCategorySource): StorefrontCategoryLink[] {
   const links: StorefrontCategoryLink[] = [];
   const seen = new Set<string>();
@@ -142,6 +156,7 @@ function seriesLinks(source: PokemonCategorySource): StorefrontCategoryLink[] {
   if (catalogSets.length > 0) {
     for (const set of catalogSets) {
       const code = set.code.trim();
+      if (isStorefrontOptionHidden(source.setLabels, code)) continue;
       if (!remember(seen, code)) continue;
       const named =
         set.nameZhTw?.trim() ||
@@ -155,6 +170,7 @@ function seriesLinks(source: PokemonCategorySource): StorefrontCategoryLink[] {
   } else {
     for (const code of source.setCodes ?? []) {
       const trimmed = code.trim();
+      if (isStorefrontOptionHidden(source.setLabels, trimmed)) continue;
       if (!remember(seen, trimmed)) continue;
       const named = source.setLabels?.find((row) => row.value === trimmed)?.label?.trim() || "";
       if (named) remember(seen, named);
@@ -166,6 +182,7 @@ function seriesLinks(source: PokemonCategorySource): StorefrontCategoryLink[] {
 
   for (const name of source.cardSets ?? []) {
     const trimmed = name.trim();
+    if (isStorefrontOptionHidden(source.setLabels, trimmed)) continue;
     if (!remember(seen, trimmed)) continue;
     links.push(categoryLink("series", trimmed, trimmed, { cardSet: trimmed }));
   }
@@ -178,19 +195,21 @@ function seriesLinks(source: PokemonCategorySource): StorefrontCategoryLink[] {
  * An empty source falls back to the shop's product-type and language list.
  */
 export function buildPokemonL2Categories(source: PokemonCategorySource = {}): StorefrontCategoryLink[] {
-  const links: StorefrontCategoryLink[] = [
+  if (!sourceHasEntries(source)) return FALLBACK_POKEMON_L2.map((item) => ({ ...item }));
+  return [
     ...ordered(source.types ?? [], TYPE_ORDER)
       .filter((value) => !isHiddenStorefrontProductType(value, productTypeLabel(value, source.typeLabels)))
+      .filter((value) => !isStorefrontOptionHidden(source.typeLabels, value))
       .map((value) =>
         categoryLink("type", value, productTypeLabel(value, source.typeLabels), { type: value }),
       ),
-    ...ordered(source.languages ?? [], LANGUAGE_ORDER).map((value) =>
-      categoryLink("language", value, languageLabel(value), { language: value }),
-    ),
+    ...ordered(source.languages ?? [], LANGUAGE_ORDER)
+      .filter((value) => !isStorefrontOptionHidden(source.languageLabels, value))
+      .map((value) =>
+        categoryLink("language", value, languageLabel(value), { language: value }),
+      ),
     ...seriesLinks(source),
   ];
-  if (links.length === 0) return FALLBACK_POKEMON_L2.map((item) => ({ ...item }));
-  return links;
 }
 
 export function describeProductCategoryQuery(query: {

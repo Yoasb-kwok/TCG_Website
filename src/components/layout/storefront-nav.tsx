@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import {
-  HEADER_NAV,
   headerNavItemCurrent,
+  visibleHeaderNav,
   type HeaderNavItem,
 } from "@/lib/header-nav";
 import { COMING_SOON_LABEL } from "@/lib/storefront-game-lines";
@@ -25,6 +26,11 @@ export function StorefrontDesktopNav({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { grouped } = usePublicTaxonomy();
+  const items = visibleHeaderNav({
+    games: grouped.GAME,
+    productTypes: grouped.PRODUCT_TYPE,
+  });
 
   function cancelClose() {
     if (closeTimer.current) {
@@ -42,7 +48,7 @@ export function StorefrontDesktopNav({
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] items-center justify-center gap-8 px-4 py-3 sm:px-6 xl:px-0">
-      {HEADER_NAV.map((item) => (
+      {items.map((item) => (
         <DesktopItem
           key={item.id}
           item={item}
@@ -164,10 +170,15 @@ export function StorefrontMobileNav({
   onNavigate: () => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const { grouped } = usePublicTaxonomy();
+  const items = visibleHeaderNav({
+    games: grouped.GAME,
+    productTypes: grouped.PRODUCT_TYPE,
+  });
 
   return (
     <div>
-      {HEADER_NAV.map((item) => {
+      {items.map((item) => {
         const current = headerNavItemCurrent(item, { pathname, game, latest });
         const children = item.children ?? [];
         if (children.length === 0) {

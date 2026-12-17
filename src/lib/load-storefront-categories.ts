@@ -34,6 +34,7 @@ export const loadPokemonL2Categories = cache(async (): Promise<StorefrontCategor
       setCodes: products.filters.setCodes,
       typeLabels: taxonomy?.PRODUCT_TYPE ?? [],
       setLabels: taxonomy?.SET_CODE ?? [],
+      languageLabels: taxonomy?.LANGUAGE ?? [],
       catalogSets: catalogSets.map((set) => ({
         code: set.code,
         nameZhTw: set.nameZhTw,

@@ -334,10 +334,23 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
     setBusy(true);
     setLocalError(null);
     try {
-      const res = await fetch(`/api/admin/taxonomy/${item.id}`, {
+      const fallback = item.id.startsWith("fallback:");
+      const id = fallback ? encodeURIComponent(item.id) : item.id;
+      const res = await fetch(`/api/admin/taxonomy/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ active: !item.active }),
+        body: JSON.stringify({
+          active: !item.active,
+          ...(fallback
+            ? {
+                label: item.label,
+                value: item.value,
+                parentValue: item.parentValue,
+                sortIndex: item.sortIndex,
+                cardSuffix: item.cardSuffix,
+              }
+            : {}),
+        }),
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "更新失敗");
@@ -418,7 +431,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
             標籤管理
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            管理系列、稀有度、卡號、類型、屬性、商品類型
+            管理系列、稀有度、卡號、類型、屬性、商品類型、遊戲、語言、排序、有現貨。停用會隱藏前台篩選。
           </p>
         </>
       )}

@@ -12,8 +12,11 @@ import {
   recordToURLSearchParams,
   sameQueryString,
   searchParamsWithFilters,
+  isInStockFilterHidden,
   STOREFRONT_MAX_PRICE,
+  STOREFRONT_SORT_OPTIONS,
   storefrontMinPrice,
+  visibleStorefrontSortOptions,
   storefrontProductsHref,
   storefrontRequestParams,
 } from "./storefront-query";
@@ -24,6 +27,28 @@ function requestFor(query: string, filters?: FilterState, page = 1) {
   const url = new URLSearchParams(query);
   return storefrontRequestParams(url, filters ?? filtersFromSearchParams(url), page);
 }
+
+describe("storefront sort and stock controls", () => {
+  it("keeps every sort choice and 有現貨 until an admin turns that row off", () => {
+    assert.deepEqual(
+      visibleStorefrontSortOptions(undefined).map((option) => option.label),
+      STOREFRONT_SORT_OPTIONS.map((option) => option.label),
+    );
+    assert.equal(isInStockFilterHidden(undefined), false);
+    assert.equal(isInStockFilterHidden([{ value: "inStock", active: true }]), false);
+
+    const hidden = visibleStorefrontSortOptions([{ value: "priceDesc", active: false }]);
+    assert.equal(
+      hidden.some((option) => option.value === "priceDesc"),
+      false,
+    );
+    assert.deepEqual(
+      hidden.map((option) => option.value),
+      ["newest", "setCode", "rarityTier", "priceAsc"],
+    );
+    assert.equal(isInStockFilterHidden([{ value: "inStock", active: false }]), true);
+  });
+});
 
 describe("storefront catalog query", () => {
   it("builds the same request from a page searchParams record and a URL", () => {

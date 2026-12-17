@@ -125,6 +125,93 @@ describe("storefront filter options", () => {
     );
   });
 
+  it("hides a stocked choice only when every matching taxonomy row is inactive", () => {
+    const facets = {
+      types: ["SINGLE", "ACCESSORY", "SEALED_BOX"],
+      setCodes: ["M6aF", "SV8aF"],
+      rarityTiers: ["UR", "SAR"],
+      pokemonTypes: ["Fire", "Darkness"],
+      languages: ["en", "zh-HK", "ja"],
+    };
+    const hidden = buildStorefrontFilterOptions(facets, {
+      productTypes: [{ value: "ACCESSORY", label: "配件", active: false }],
+      setCodes: [{ value: "m6af", label: "M6aF 已有名稱", active: false }],
+      rarities: [{ value: "SAR", label: "SAR", active: false }],
+      pokemonAttributes: [{ value: "Fire", label: "火", active: false }],
+      languages: [{ value: "ja", label: "日文版", active: false }],
+    });
+
+    assert.deepEqual(
+      hidden.types.map((option) => option.value),
+      ["SINGLE", "SEALED_BOX"],
+    );
+    assert.deepEqual(
+      hidden.setCodes.map((option) => option.value),
+      ["SV8aF"],
+    );
+    assert.deepEqual(
+      hidden.rarityTiers.map((option) => option.value),
+      ["UR"],
+    );
+    assert.deepEqual(
+      hidden.pokemonTypes.map((option) => option.value),
+      ["Darkness"],
+    );
+    assert.deepEqual(
+      hidden.languages.map((option) => [option.value, option.label]),
+      [
+        ["zh-HK", "繁體中文版"],
+        ["en", "英文版"],
+      ],
+    );
+
+    const stillVisible = buildStorefrontFilterOptions(facets, {
+      productTypes: [
+        { value: "ACCESSORY", label: "配件", active: false },
+        { value: "accessory", label: "配件", active: true },
+      ],
+      setCodes: [{ value: "M6aF", label: "保留", active: true }],
+      languages: [{ value: "ja", label: "日文", active: true }],
+    });
+    assert.equal(
+      stillVisible.types.some((option) => option.value === "ACCESSORY"),
+      true,
+    );
+    assert.equal(stillVisible.setCodes.find((option) => option.value === "M6aF")?.label, "保留");
+    assert.equal(stillVisible.languages.find((option) => option.value === "ja")?.label, "日文");
+  });
+
+  it("keeps stocked choices visible when taxonomy has no inactive row for them", () => {
+    const options = buildStorefrontFilterOptions(
+      {
+        types: ["SINGLE"],
+        setCodes: ["M6aF"],
+        rarityTiers: ["UR"],
+        pokemonTypes: ["Fire"],
+        languages: ["en", "zh-HK"],
+      },
+      {
+        setCodes: [{ value: "OTHER", label: "其他系列", active: false }],
+        rarities: [{ value: "SAR", label: "SAR", active: false }],
+      },
+    );
+
+    assert.deepEqual(
+      options.types.map((option) => option.value),
+      ["SINGLE"],
+    );
+    assert.deepEqual(
+      options.setCodes.map((option) => option.value),
+      ["M6aF"],
+    );
+    assert.deepEqual(
+      options.rarityTiers.map((option) => option.value),
+      ["UR"],
+    );
+    assert.deepEqual(options.pokemonTypes.map((option) => option.value), ["Fire"]);
+    assert.equal(options.languages.length, 2);
+  });
+
   it("opens every filter section that the panel renders", () => {
     const stocked = buildStorefrontFilterOptions({
       types: LIVE_TYPES,
