@@ -283,6 +283,7 @@ export function productFiltersFromSearchParams(searchParams: SearchListReader): 
     languages: languages.length ? languages : undefined,
     game: searchParams.get("game") ?? undefined,
     sort,
+    stocked: searchParams.get("stocked") === "1",
   };
 }
 

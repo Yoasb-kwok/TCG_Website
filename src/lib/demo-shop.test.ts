@@ -93,6 +93,8 @@ describe("demo catalog", () => {
     assert.equal(filterDemoCatalog({ search: "charizard" }).length, 1);
     assert.equal(filterDemoCatalog({ search: "4891511990001" })[0]?.slug, "charizard-ex-151");
     assert.equal(filterDemoCatalog({ type: "SEALED_BOX" }).length, 1);
+    assert.equal(filterDemoCatalog({ setCode: "M3" }).length, 0);
+    assert.equal(filterDemoCatalog({ rarityTier: "RR" }).length, 0);
     const stats = demoShopStats();
     assert.equal(stats.products > 0, true);
     assert.equal(stats.lowStock > 0, true);

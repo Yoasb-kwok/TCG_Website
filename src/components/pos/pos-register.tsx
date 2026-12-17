@@ -7,12 +7,13 @@ import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip, catalogHitManualName, catalogHitName } from "@/components/catalog/catalog-hit-strip";
 import { PosShell } from "@/components/pos/pos-nav";
 import styles from "@/components/pos/pos-sell.module.css";
-import { posBlackBtn, posChip, posGhostBtn, posInput, posKindLabel, posLavenderBtn, posPastel, posPinkBtn, posSub, posTitle } from "@/components/pos/pos-ui";
-import { PRODUCT_TYPES } from "@/lib/constants";
+import { PosShelfFilters } from "@/components/pos/pos-shelf-filters";
+import { posBlackBtn, posChip, posGhostBtn, posInput, posLavenderBtn, posPastel, posPinkBtn, posSub, posTitle } from "@/components/pos/pos-ui";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
 import { DEMO_WRITE_DISCLAIMER, filterDemoCatalog } from "@/lib/demo-shop";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
 import { formatPrice } from "@/lib/format";
+import { posShelfNeedsFullList } from "@/lib/pos-catalog-filter";
 import { matchPosScan } from "@/lib/pos-scan";
 import {
   playPosCue,
@@ -50,7 +51,6 @@ type LookupResponse = {
 };
 
 const METHODS = Object.entries(PAYMENT_LABELS) as [PaymentMethod, string][];
-const KINDS = [{ value: "", label: "全部" }, ...PRODUCT_TYPES] as const;
 
 const fieldClass = cn(styles.search, posInput);
 
@@ -82,6 +82,8 @@ function formatMoney(amount: number) {
 export function PosRegister({ demo = false }: { demo?: boolean }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
+  const [setCode, setSetCode] = useState("");
+  const [rarityTier, setRarityTier] = useState("");
   const [inStockOnly, setInStockOnly] = useState(true);
   const [page, setPage] = useState(1);
   const [matchCount, setMatchCount] = useState(0);
@@ -147,7 +149,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
   };
 
   const searching = query.trim().length > 0;
-  const needsFullList = searching || kind !== "";
+  const needsFullList = posShelfNeedsFullList({ search: query, type: kind, setCode, rarityTier });
 
   const demoCatalog = useMemo(
     () =>
@@ -155,10 +157,12 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
         ? filterDemoCatalog({
             search: searching ? query : undefined,
             type: kind || undefined,
+            setCode: setCode || undefined,
+            rarityTier: rarityTier || undefined,
             inStock: searching ? false : inStockOnly,
           })
         : null,
-    [demo, searching, query, kind, inStockOnly],
+    [demo, searching, query, kind, setCode, rarityTier, inStockOnly],
   );
   const shelf = demoCatalog ?? products;
   const shelfCount = demoCatalog ? demoCatalog.length : matchCount;
@@ -175,6 +179,8 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
           {
             search: query,
             type: kind || undefined,
+            setCodes: setCode ? [setCode] : undefined,
+            rarityTiers: rarityTier ? [rarityTier] : undefined,
             inStock: searching ? false : inStockOnly,
           },
           needsFullList ? { all: true } : { page, pageSize: 48 },
@@ -201,7 +207,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
       cancelled = true;
       window.clearTimeout(requestId);
     };
-  }, [demo, query, kind, inStockOnly, page, searching, needsFullList]);
+  }, [demo, query, kind, setCode, rarityTier, inStockOnly, page, searching, needsFullList]);
 
   const subtotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
   const total = Math.max(0, subtotal - discount);
@@ -542,25 +548,27 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
                 {scanNote.text}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              {KINDS.map((item) => (
-                <button
-                  key={item.value || "all"}
-                  type="button"
-                  onClick={() => {
-                    setKind(item.value);
-                    setPage(1);
-                  }}
-                  className={cn(styles.chip, posChip(kind === item.value), kind === item.value && styles.on)}
-                >
-                  {posKindLabel(item.value, item.label)}
-                </button>
-              ))}
-            </div>
+            <PosShelfFilters
+              kind={kind}
+              setCode={setCode}
+              rarityTier={rarityTier}
+              onKind={(value) => {
+                setKind(value);
+                setPage(1);
+              }}
+              onSetCode={(value) => {
+                setSetCode(value);
+                setPage(1);
+              }}
+              onRarityTier={(value) => {
+                setRarityTier(value);
+                setPage(1);
+              }}
+            />
             <p className="text-[13px] text-[#706c68]">
-              {searching ? `找到 ${shelfCount} 件` : `顯示 ${shelf.length} / ${shelfCount}`}
+              {needsFullList ? `找到 ${shelfCount} 件` : `顯示 ${shelf.length} / ${shelfCount}`}
               {searching && shelfCatalogTotal > 0 ? `，卡表 ${shelfCatalogTotal} 張` : ""}
-              {!shelfComplete && needsFullList ? "（結果太多，請再縮小關鍵字）" : ""}
+              {!shelfComplete && needsFullList ? "（結果太多，請再選系列或縮小關鍵字）" : ""}
             </p>
             {searching && (
               <CatalogHitStrip

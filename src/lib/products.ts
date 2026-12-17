@@ -20,6 +20,7 @@ import {
   sortSinglesForStorefront,
   type CatalogSeriesNameSource,
 } from "@/lib/single-groups";
+import { stockedFacets } from "@/lib/pos-catalog-filter";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type {
@@ -50,6 +51,8 @@ export interface ProductFilters {
   languages?: string[];
   sort?: ProductSort;
   game?: string;
+  /** POS dropdowns. Distinct stored setCode and rarityTier, not enriched guesses. */
+  stocked?: boolean;
 }
 
 function chosenValues(values?: string[], single?: string): string[] {
@@ -160,6 +163,7 @@ function emptyProducts(filters: ProductFilters): ProductsResponse {
       types: [],
       languages: [],
     },
+    ...(filters.stocked ? { stocked: stockedFacets([]) } : {}),
   };
 }
 
@@ -290,6 +294,7 @@ function filterDemoProducts(filters: ProductFilters): ProductsResponse {
     selectionSetCodes: setCodesOnProducts(selection),
     filters: buildFilterMeta(DEMO_PRODUCTS.map(enrichProduct)),
     ...(singlesListing ? { seriesNames: {} } : {}),
+    ...(filters.stocked ? { stocked: stockedFacets(DEMO_PRODUCTS) } : {}),
   };
 }
 
@@ -576,6 +581,7 @@ export async function getProducts(filters: ProductFilters): Promise<ProductsResp
       filters: buildFilterMeta(allMapped),
       ...(catalog ? { catalog } : {}),
       ...(seriesNames ? { seriesNames } : {}),
+      ...(filters.stocked ? { stocked: stockedFacets(allProducts) } : {}),
     };
   } catch {
     return filterDemoProducts(filters);

@@ -4,6 +4,7 @@ export interface CatalogQuery {
   search?: string;
   type?: string;
   setCodes?: string[];
+  rarityTiers?: string[];
   inStock?: boolean;
   sort?: ProductSort;
 }
@@ -31,6 +32,9 @@ function toParams(query: CatalogQuery, page: number, pageSize: number) {
   if (query.sort && query.sort !== "newest") params.set("sort", query.sort);
   for (const code of query.setCodes ?? []) {
     if (code) params.append("setCode", code);
+  }
+  for (const tier of query.rarityTiers ?? []) {
+    if (tier) params.append("rarityTier", tier);
   }
   return params;
 }
