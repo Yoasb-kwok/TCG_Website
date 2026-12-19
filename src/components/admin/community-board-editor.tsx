@@ -10,8 +10,11 @@ import {
   EVENT_NEWS_LABEL,
   EVENT_NEWS_PHOTO_ALT,
   EVENT_NEWS_PHOTO_MAX,
+  EVENT_NEWS_REQUEST_MAX_BYTES,
+  EVENT_NEWS_TOO_LARGE_ERROR,
 } from "@/lib/event-news";
 import { readUploadResponse } from "@/lib/image-upload";
+import { shrinkImageForUpload } from "@/lib/shrink-image";
 
 function when(value: string): string {
   const date = new Date(value);
@@ -102,7 +105,7 @@ export function CommunityBoardEditor({
       const photoUrls = [...keptUrls];
       for (const file of files) {
         const body = new FormData();
-        body.set("file", file);
+        body.set("file", await shrinkImageForUpload(file));
         body.set("folder", "community");
         const uploaded = await fetch("/api/admin/upload", { method: "POST", body });
         const result = await readUploadResponse(uploaded);
@@ -112,17 +115,25 @@ export function CommunityBoardEditor({
         }
         photoUrls.push(result.url);
       }
+      const payload = JSON.stringify({ caption, photoUrls });
+      if (new Blob([payload]).size > EVENT_NEWS_REQUEST_MAX_BYTES) {
+        setError(EVENT_NEWS_TOO_LARGE_ERROR);
+        return;
+      }
       const res = await fetch(
         editingId ? `/api/admin/community?id=${encodeURIComponent(editingId)}` : "/api/admin/community",
         {
           method: editingId ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ caption, photoUrls }),
+          body: payload,
         },
       );
-      const data = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setError(data.error ?? (editingId ? "未能儲存" : "未能發布"));
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(
+          data.error ??
+            (res.status === 413 ? EVENT_NEWS_TOO_LARGE_ERROR : editingId ? "未能儲存" : "未能發布"),
+        );
         return;
       }
       setNotice(editingId ? "已儲存修改，公開頁已更新。" : "已發布到活動消息。");

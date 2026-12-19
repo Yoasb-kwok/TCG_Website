@@ -1,5 +1,14 @@
 export const IMAGE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 export const IMAGE_DATA_URL_MAX_BYTES = 1_500_000;
+/** Base64 of IMAGE_DATA_URL_MAX_BYTES plus the longest `data:image/...;base64,` prefix. */
+export const IMAGE_DATA_URL_MAX_CHARS = Math.ceil(IMAGE_DATA_URL_MAX_BYTES / 3) * 4 + 32;
+
+const SAFE_IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|jpg|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Raster images only: `data:image/svg+xml` can carry script. */
+export function isSafeImageDataUrl(url: string): boolean {
+  return url.length <= IMAGE_DATA_URL_MAX_CHARS && SAFE_IMAGE_DATA_URL.test(url);
+}
 
 export const IMAGE_UPLOAD_FOLDERS = ["products", "banners", "services", "brand", "community"] as const;
 export type ImageUploadFolder = (typeof IMAGE_UPLOAD_FOLDERS)[number];

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { EVENT_NEWS_PHOTO_ALT, EVENT_NEWS_PHOTO_MAX } from "@/lib/event-news";
+import { isSafeImageDataUrl } from "@/lib/image-upload";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 
 export const COMMUNITY_CAPTION_MAX = 2000;
@@ -26,9 +27,18 @@ export function isMissingCommunityTable(error: unknown): boolean {
   return message.includes("CommunityPost") || message.includes("CommunityPhoto") || message.includes("does not exist");
 }
 
-function isAllowedPhotoUrl(url: string): boolean {
+/** Applies to links and /uploads paths; data URLs are capped by IMAGE_DATA_URL_MAX_CHARS. */
+export const COMMUNITY_PHOTO_LINK_MAX = 2048;
+
+/**
+ * Without BLOB_READ_WRITE_TOKEN on Vercel, /api/admin/upload returns a base64 data URL,
+ * so those must pass here as well as Blob links and local /uploads paths.
+ */
+export function isAllowedPhotoUrl(url: string): boolean {
+  if (!url) return false;
+  if (url.startsWith("data:")) return isSafeImageDataUrl(url);
+  if (url.length > COMMUNITY_PHOTO_LINK_MAX) return false;
   if (url.startsWith("/uploads/")) return !url.includes("..") && !url.includes("\\");
-  if (url.startsWith("data:image/")) return url.length <= 1_500_000;
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:" || parsed.protocol === "http:";
@@ -52,10 +62,11 @@ export function parseCommunityDraft(input: {
     return { ok: false, error: `每則最多 ${COMMUNITY_PHOTO_MAX} 張照片` };
   }
   const photoUrls: string[] = [];
-  for (const value of input.photoUrls) {
-    if (typeof value !== "string") return { ok: false, error: "照片網址不正確" };
-    const url = value.trim();
-    if (!isAllowedPhotoUrl(url)) return { ok: false, error: "照片網址不正確" };
+  for (const [index, value] of input.photoUrls.entries()) {
+    const url = typeof value === "string" ? value.trim() : "";
+    if (!isAllowedPhotoUrl(url)) {
+      return { ok: false, error: `第 ${index + 1} 張照片網址不正確，請移除後重新上傳` };
+    }
     photoUrls.push(url);
   }
   return { ok: true, caption, photoUrls };

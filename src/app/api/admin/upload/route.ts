@@ -63,20 +63,21 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    try {
-      const dir = path.join(process.cwd(), "public", "uploads", folder);
-      await mkdir(dir, { recursive: true });
-      await writeFile(path.join(dir, filename), bytes);
-      return NextResponse.json({ url: `/uploads/${folder}/${filename}` });
-    } catch (error) {
-      if (!filesystemWriteFailed(error) || bytes.byteLength > IMAGE_DATA_URL_MAX_BYTES) {
-        const message = error instanceof Error ? error.message : "上傳失敗";
-        return jsonError(
-          bytes.byteLength > IMAGE_DATA_URL_MAX_BYTES
-            ? "伺服器不能保存這張圖。請改用 1.5MB 以下的圖片，或貼上圖片網址。"
-            : message,
-          500,
-        );
+    const tooLargeForDataUrl = "伺服器不能保存這張圖。請改用 1.5MB 以下的圖片，或貼上圖片網址。";
+    // Files written into public/ on Vercel are never served, so go straight to the data URL.
+    if (process.env.VERCEL) {
+      if (bytes.byteLength > IMAGE_DATA_URL_MAX_BYTES) return jsonError(tooLargeForDataUrl, 500);
+    } else {
+      try {
+        const dir = path.join(process.cwd(), "public", "uploads", folder);
+        await mkdir(dir, { recursive: true });
+        await writeFile(path.join(dir, filename), bytes);
+        return NextResponse.json({ url: `/uploads/${folder}/${filename}` });
+      } catch (error) {
+        if (!filesystemWriteFailed(error) || bytes.byteLength > IMAGE_DATA_URL_MAX_BYTES) {
+          const message = error instanceof Error ? error.message : "上傳失敗";
+          return jsonError(bytes.byteLength > IMAGE_DATA_URL_MAX_BYTES ? tooLargeForDataUrl : message, 500);
+        }
       }
     }
 
