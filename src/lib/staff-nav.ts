@@ -15,9 +15,6 @@ export const MERCHANT_SIDEBAR_LINKS = [
   { href: "/admin/tournaments", label: "店賽報名" },
 ] as const;
 
-/** Links nested under the 收銀帳務 entry in the overview sidebar. */
-export const CASHIER_SIDEBAR_LINKS = [{ href: "/admin/products", label: "商品名單" }] as const;
-
 export const POS_TABS = [
   { href: "/pos", label: "收銀", id: "register" },
   { href: "/pos/products", label: "商品名單", id: "products" },
