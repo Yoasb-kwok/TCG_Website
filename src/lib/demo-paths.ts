@@ -3,7 +3,7 @@ export const DEMO_STORE_PATH = "/demo";
 export const DEMO_ADMIN_PATH = "/admin/demo";
 export const DEMO_POS_PATH = "/pos/demo";
 
-export const DEMO_POS_DESKS = ["receiving", "buyback", "pnl", "orders", "scoreboard"] as const;
+export const DEMO_POS_DESKS = ["products", "receiving", "buyback", "pnl", "orders", "scoreboard"] as const;
 export type DemoPosDeskId = (typeof DEMO_POS_DESKS)[number];
 
 export type DemoSurface = "store" | "admin" | "pos";

@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { PnlBreakdownChart, PnlTrendChart } from "@/components/pos/pnl-charts";
 import { PosShell } from "@/components/pos/pos-nav";
 import { downloadCsv, posBlackBtn, posChip, posInput, posSub, posTitle, posWhen } from "@/components/pos/pos-ui";
 import { formatPrice } from "@/lib/format";
+import type { PnlSeries } from "@/lib/pnl-series";
 import {
   EXPENSE_LABELS,
   roundMoney,
   saleTotal,
-  type DailySalePoint,
   type Expense,
   type ExpenseCategory,
   type PnlSummary,
@@ -33,7 +34,7 @@ export function PnlReport() {
   const [pnl, setPnl] = useState<PnlSummary | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [trend, setTrend] = useState<DailySalePoint[] | null>(null);
+  const [series, setSeries] = useState<PnlSeries | null>(null);
   const [form, setForm] = useState({ category: "RENT" as ExpenseCategory, amount: "", note: "" });
   const [error, setError] = useState("");
 
@@ -43,24 +44,24 @@ export function PnlReport() {
       pnl: PnlSummary;
       sales: Sale[];
       expenses: Expense[];
-      trend?: DailySalePoint[];
+      series?: PnlSeries;
     };
     setPnl(data.pnl);
     setSales(data.sales ?? []);
     setExpenses(data.expenses ?? []);
-    setTrend(data.trend ?? []);
+    setSeries(data.series ?? null);
   };
 
   useEffect(() => {
     let ignore = false;
     fetch(`/api/pos?period=${period}`)
       .then((res) => res.json())
-      .then((data: { pnl: PnlSummary; sales?: Sale[]; expenses?: Expense[]; trend?: DailySalePoint[] }) => {
+      .then((data: { pnl: PnlSummary; sales?: Sale[]; expenses?: Expense[]; series?: PnlSeries }) => {
         if (ignore) return;
         setPnl(data.pnl);
         setSales(data.sales ?? []);
         setExpenses(data.expenses ?? []);
-        setTrend(data.trend ?? []);
+        setSeries(data.series ?? null);
       })
       .catch(() => undefined);
     return () => {
@@ -103,25 +104,6 @@ export function PnlReport() {
     { label: "估算毛利", value: pnl?.grossProfit ?? 0, className: "bg-[#ddeb9f]" },
   ];
 
-  const hourOf = (iso: string) =>
-    Number(
-      new Intl.DateTimeFormat("en-GB", {
-        hour: "2-digit",
-        hourCycle: "h23",
-        timeZone: "Asia/Hong_Kong",
-      }).format(new Date(iso)),
-    );
-  const bars =
-    period === "today"
-      ? Array.from({ length: 10 }, (_, index) => {
-          const hour = index + 12;
-          const amount = sales
-            .filter((sale) => !sale.voided && hourOf(sale.createdAt) === hour)
-            .reduce((sum, sale) => sum + saleTotal(sale), 0);
-          return { label: `${hour}`, amount };
-        })
-      : (trend ?? []).map((point) => ({ label: point.label, amount: point.revenue }));
-  const maxBar = Math.max(1, ...bars.map((bar) => bar.amount));
   const periodLabel = PERIODS.find((item) => item.id === period)?.label ?? "";
 
   const exportReport = () => {
@@ -188,30 +170,7 @@ export function PnlReport() {
         )}
 
         <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <section className="rounded-[20px] border border-[rgba(222,214,203,0.7)] bg-white p-5 shadow-[0_10px_14px_rgba(74,44,22,0.1)]">
-            <h2 className="text-[20px] font-bold">{period === "today" ? "今日現金流" : `${periodLabel}現金流`}</h2>
-            <p className="mt-1 text-[14px] text-[#706c68]">
-              {period === "today" ? "按小時顯示銷售收入。" : "按日顯示銷售收入。"}
-            </p>
-            {bars.every((bar) => bar.amount <= 0) ? (
-              <p className="mt-8 text-[14px] text-[#706c68]">{trend ? "這段時間未有銷售" : "載入店內銷售…"}</p>
-            ) : (
-              <div className="mt-6 flex h-48 items-end gap-2">
-                {bars.map((bar, index) => (
-                  <div key={`${bar.label}-${index}`} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2">
-                    <div
-                      className="w-full rounded-t-[10px]"
-                      style={{
-                        height: `${Math.max(8, (bar.amount / maxBar) * 100)}%`,
-                        background: index % 2 === 0 ? "#e8dfff" : "#ffd0a3",
-                      }}
-                      title={`${bar.label} ${formatPrice(bar.amount)}`}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <PnlTrendChart series={series} periodLabel={periodLabel} />
 
           <form onSubmit={addExpense} className="flex flex-col gap-3 rounded-[20px] bg-[#ffd0a3] p-5">
             <h2 className="text-[20px] font-bold">記錄支出</h2>
@@ -254,6 +213,10 @@ export function PnlReport() {
               記入支出
             </button>
           </form>
+        </div>
+
+        <div className="mt-5">
+          <PnlBreakdownChart pnl={pnl} periodLabel={periodLabel} />
         </div>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-2">

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip } from "@/components/catalog/catalog-hit-strip";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { PosShell } from "@/components/pos/pos-nav";
 import { usePosTaxonomyChoices } from "@/components/pos/pos-shelf-filters";
 import {
@@ -18,8 +20,10 @@ import {
 } from "@/components/pos/pos-ui";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
-import { inventoryListReady, inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
+import { inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
 import { formatPrice } from "@/lib/format";
+import type { LotView } from "@/lib/inventory/store";
+import { formatLotCost, lotDetail, lotReceivedDate, sortLotsNewestFirst } from "@/lib/pos-lot-view";
 import type { Receipt } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductSort, ProductWithVariants } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -36,12 +40,17 @@ const STOCK_FILTERS = [
 
 type StockFilter = (typeof STOCK_FILTERS)[number]["value"];
 
+type LotState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; lots: LotView[]; untracked: number };
+
 function stockTags(stock: number, price: number, foil: boolean) {
   const tags: { label: string; className: string }[] = [];
-  if (stock <= 0) tags.push({ label: "缺貨", className: "bg-red-500/15 text-red-400" });
-  else if (stock <= 2) tags.push({ label: "低庫存", className: "bg-amber-500/15 text-amber-300" });
+  if (stock <= 0) tags.push({ label: "缺貨", className: "bg-red-100 text-red-800" });
+  else if (stock <= 2) tags.push({ label: "低庫存", className: "bg-amber-100 text-amber-900" });
   if (price <= 0) tags.push({ label: "未定價", className: "bg-muted text-muted-foreground" });
-  if (foil) tags.push({ label: "閃", className: "bg-pink-500/20 text-pink-300" });
+  if (foil) tags.push({ label: "閃", className: "bg-pink-100 text-pink-800" });
   return tags;
 }
 
@@ -90,39 +99,66 @@ export function PosReceiving() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [inboundOpen, setInboundOpen] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [lotsByVariant, setLotsByVariant] = useState<Record<string, LotState>>({});
   const quantityRef = useRef<HTMLInputElement>(null);
 
   const searching = query.trim().length > 0;
-  const listReady = inventoryListReady({ search: query, type: kind, setCode, rarityTier });
-  const needsFullList = inventoryNeedsFullList({
-    search: query,
-    type: kind,
-    setCode,
-    rarityTier,
-    stock: stockFilter,
-  });
-
-  const clearShelf = () => {
-    setProducts([]);
-    setCatalogCards([]);
-    setCatalogTotal(0);
-    setTotal(0);
-    setComplete(true);
-  };
+  const needsFullList = inventoryNeedsFullList({ search: query, stock: stockFilter });
 
   const narrow = (patch: { query?: string; kind?: string; setCode?: string; rarityTier?: string }) => {
-    const next = {
-      search: patch.query ?? query,
-      type: patch.kind ?? kind,
-      setCode: patch.setCode ?? setCode,
-      rarityTier: patch.rarityTier ?? rarityTier,
-    };
     if (patch.query !== undefined) setQuery(patch.query);
     if (patch.kind !== undefined) setKind(patch.kind);
     if (patch.setCode !== undefined) setSetCode(patch.setCode);
     if (patch.rarityTier !== undefined) setRarityTier(patch.rarityTier);
     setPage(1);
-    if (!inventoryListReady(next)) clearShelf();
+  };
+
+  const loadLots = async (variantId: string) => {
+    setLotsByVariant((current) => ({ ...current, [variantId]: { status: "loading" } }));
+    try {
+      const res = await fetch(`/api/pos/inventory/lots?variantId=${encodeURIComponent(variantId)}&includeEmpty=1`);
+      const data = (await res.json().catch(() => ({}))) as {
+        lots?: LotView[];
+        untracked?: number;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "未能讀取批次");
+      setLotsByVariant((current) => ({
+        ...current,
+        [variantId]: { status: "ready", lots: sortLotsNewestFirst(data.lots ?? []), untracked: data.untracked ?? 0 },
+      }));
+    } catch (failure) {
+      setLotsByVariant((current) => ({
+        ...current,
+        [variantId]: {
+          status: "error",
+          message: failure instanceof Error && failure.message ? failure.message : "未能讀取批次",
+        },
+      }));
+    }
+  };
+
+  const toggleLots = (variantId: string) => {
+    const opening = !expanded.has(variantId);
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (opening) next.add(variantId);
+      else next.delete(variantId);
+      return next;
+    });
+    const cached = lotsByVariant[variantId];
+    if (opening && (!cached || cached.status === "error")) void loadLots(variantId);
+  };
+
+  /** 入庫或撤銷後，展開中的即時重讀，收起的清走快取，下次展開再讀。 */
+  const refreshLots = (variantIds: string[]) => {
+    setLotsByVariant((current) => {
+      const next = { ...current };
+      for (const id of variantIds) delete next[id];
+      return next;
+    });
+    for (const id of variantIds) if (expanded.has(id)) void loadLots(id);
   };
 
   const loadReceipts = async () => {
@@ -136,7 +172,6 @@ export function PosReceiving() {
   }, []);
 
   useEffect(() => {
-    if (!listReady) return;
     let cancelled = false;
     const handle = window.setTimeout(() => {
       const run = async () => {
@@ -172,7 +207,7 @@ export function PosReceiving() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, sort, kind, setCode, rarityTier, page, listReady, needsFullList, refreshKey]);
+  }, [query, searching, sort, kind, setCode, rarityTier, page, needsFullList, refreshKey]);
 
   const selected =
     products.find((product) => product.variants.some((entry) => entry.id === selectedVariantId)) ?? null;
@@ -246,6 +281,7 @@ export function PosReceiving() {
       setUpdatePrice(false);
       setPage(1);
       setRefreshKey((current) => current + 1);
+      refreshLots([variant.id]);
       await loadReceipts();
     } catch {
       setError("未能入貨，請再試一次");
@@ -257,8 +293,10 @@ export function PosReceiving() {
   const undo = async (id: string) => {
     if (!window.confirm("撤銷這筆進貨？庫存會扣回，進貨成本也不再計入損益。")) return;
     await fetch(`/api/pos/receipts?id=${id}`, { method: "DELETE" });
+    const undone = receipts.find((receipt) => receipt.id === id);
     setPage(1);
     setRefreshKey((current) => current + 1);
+    if (undone) refreshLots([undone.variantId]);
     await loadReceipts();
   };
 
@@ -285,7 +323,7 @@ export function PosReceiving() {
     }
   };
 
-  const rows = (listReady ? products : [])
+  const rows = products
     .flatMap((product) =>
       product.variants
         .filter((item) => matchesStock(item.stock, item.price, stockFilter))
@@ -316,7 +354,7 @@ export function PosReceiving() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className={posTitle}>倉存</h1>
-            <p className={posSub}>先用類型、系列或稀有度收窄，再收貨入庫。不會一次列出全部貨品。</p>
+            <p className={posSub}>列出全部貨品，可用類型、系列或稀有度收窄，再收貨入庫。</p>
           </div>
           <BarcodeScanButton label="開始掃描" className={cn(posBlackBtn, "w-[160px] border-0")} onDetect={(code) => void scanIntoReceiving(code)} />
         </div>
@@ -399,17 +437,13 @@ export function PosReceiving() {
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={exportRows} className={posGhostBtn} disabled={!listReady}>
+              <button type="button" onClick={exportRows} className={posGhostBtn}>
                 匯出倉存
               </button>
             </div>
             <p className="text-[13px] text-[#706c68]">
-              {listReady
-                ? needsFullList
-                  ? `找到 ${rows.length} 件`
-                  : `顯示 ${products.length} / ${total}`
-                : "請先選擇類型、系列編號、稀有度，或搜尋商品。庫存狀態要配合上面的篩選，不會單獨列出全部貨品。"}
-              {listReady && !complete && needsFullList ? "（結果太多，請再縮小系列或關鍵字）" : ""}
+              {needsFullList ? `找到 ${rows.length} 件` : `顯示 ${products.length} / ${total}`}
+              {!complete && needsFullList ? "（結果太多，請再縮小系列或關鍵字）" : ""}
             </p>
             {searching && (
               <CatalogHitStrip cards={catalogCards} total={catalogTotal} hint="只供對名。入貨要揀已上架的 SKU 或條碼。" />
@@ -423,45 +457,74 @@ export function PosReceiving() {
                     <th className="px-4 py-3 font-bold">售價</th>
                     <th className="px-4 py-3 font-bold">庫存</th>
                     <th className="px-4 py-3 font-bold">狀態</th>
+                    <th className="w-12 px-2 py-3">
+                      <span className="sr-only">批次</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {listReady &&
-                    rows.map(({ product, item }) => {
+                  {rows.map(({ product, item }) => {
                     const active = item.id === selectedVariantId;
                     const seriesLabel = product.setCode ? labelFor("SET_CODE", product.setCode) : "";
+                    const open = expanded.has(item.id);
+                    const lotState = lotsByVariant[item.id];
                     return (
-                      <tr
-                        key={item.id}
-                        className={cn("cursor-pointer border-t border-[#ded6cb]", active ? "bg-[#e8dfff]" : "hover:bg-[#faf8f3]")}
-                        onClick={() => choose(product, item.id)}
-                      >
-                        <td className="px-4 py-3 font-bold text-[#171514]">
-                          {product.name}
-                          {product.variants.length > 1 ? ` · ${item.condition}` : ""}
-                        </td>
-                        <td className="px-4 py-3 text-[#706c68]">
-                          {[seriesLabel, posKindLabel(product.type, product.type)].filter(Boolean).join(" · ")}
-                        </td>
-                        <td className="px-4 py-3 font-bold">{item.price > 0 ? formatPrice(item.price) : "未定價"}</td>
-                        <td className="px-4 py-3">{item.stock}</td>
-                        <td className="px-4 py-3">{stockStatus(item.stock, item.price)}</td>
-                      </tr>
+                      <Fragment key={item.id}>
+                        <tr
+                          className={cn("cursor-pointer border-t border-[#ded6cb]", active ? "bg-[#e8dfff]" : "hover:bg-[#faf8f3]")}
+                          onClick={() => choose(product, item.id)}
+                        >
+                          <td className="px-4 py-3 font-bold text-[#171514]">
+                            {product.name}
+                            {product.variants.length > 1 ? ` · ${item.condition}` : ""}
+                          </td>
+                          <td className="px-4 py-3 text-[#706c68]">
+                            {[seriesLabel, posKindLabel(product.type, product.type)].filter(Boolean).join(" · ")}
+                          </td>
+                          <td className="px-4 py-3 font-bold">{item.price > 0 ? formatPrice(item.price) : "未定價"}</td>
+                          <td className="px-4 py-3">{item.stock}</td>
+                          <td className="px-4 py-3">{stockStatus(item.stock, item.price)}</td>
+                          <td className="px-2 py-3 text-right">
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              aria-controls={`lots-${item.id}`}
+                              aria-label={open ? `收起 ${product.name} 批次` : `查看 ${product.name} 批次`}
+                              title={open ? "收起批次" : "查看批次"}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                toggleLots(item.id);
+                              }}
+                              className="inline-flex size-8 items-center justify-center rounded-full text-[#706c68] hover:bg-[#ece6dc] hover:text-[#171514] focus-visible:outline-2 focus-visible:outline-[#171514]"
+                            >
+                              <ChevronLeft
+                                aria-hidden
+                                className={cn("size-4 transition-transform duration-200", open && "-rotate-90")}
+                              />
+                            </button>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr id={`lots-${item.id}`} className={active ? "bg-[#f3eeff]" : "bg-[#faf8f3]"}>
+                            <td colSpan={6} className="px-4 pb-4 pt-1">
+                              <LotPanel state={lotState} onRetry={() => void loadLots(item.id)} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
-                  {(!listReady || rows.length === 0) && (
+                  {rows.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-[#706c68]">
-                        {!listReady
-                          ? "尚未篩選。選好條件後才會列出貨品。"
-                          : "沒有符合條件的貨品"}
+                      <td colSpan={6} className="px-4 py-10 text-center text-[#706c68]">
+                        沒有符合條件的貨品
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
-            {listReady && !needsFullList && !complete && (
+            {!needsFullList && !complete && (
               <button type="button" onClick={() => setPage((current) => current + 1)} className={posGhostBtn}>
                 載入更多
               </button>
@@ -470,14 +533,27 @@ export function PosReceiving() {
 
           <aside className="flex flex-col gap-4">
             <div id="stock-inbound" data-open={inboundOpen ? "true" : "false"} className="flex flex-col gap-3 rounded-[20px] bg-[#e8dfff] p-5 text-[#171514]">
-              <div>
-                <p className="text-[20px] font-bold">收貨明細</p>
-                <p className="mt-1 text-[15px] font-bold">{selected ? selected.name : "揀一件商品"}</p>
-                <p className="text-[13px] text-[#706c68]">
-                  {variant
-                    ? `目前庫存 ${variant.stock} · 最近更新今天`
-                    : "從左邊表格揀已上架貨品，再填數量同成本。已有售價的貨品不會因這次成本而改價。"}
-                </p>
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[20px] font-bold">收貨明細</p>
+                  <p className="mt-1 text-[15px] font-bold">{selected ? selected.name : "揀一件商品"}</p>
+                  <p className="text-[13px] text-[#706c68]">
+                    {variant
+                      ? `目前庫存 ${variant.stock} · 最近更新今天`
+                      : "從左邊表格揀已上架貨品，再填數量同成本。已有售價的貨品不會因這次成本而改價。"}
+                  </p>
+                </div>
+                {selected?.images[0] ? (
+                  <span className="relative block h-[72px] w-[52px] shrink-0 overflow-hidden rounded-[10px] bg-white/70">
+                    <SafeProductImage
+                      src={selected.images[0].url}
+                      alt={selected.name}
+                      fill
+                      className="object-contain p-0.5 whitespace-nowrap text-[10px]"
+                      sizes="52px"
+                    />
+                  </span>
+                ) : null}
               </div>
               {selected && variant ? (
                 <>
@@ -592,7 +668,15 @@ export function PosReceiving() {
             </div>
 
             <div className="rounded-[20px] border border-[rgba(222,214,203,0.7)] bg-white p-5 shadow-[0_10px_14px_rgba(74,44,22,0.1)]">
-              <h3 className="text-[18px] font-bold">最近收貨紀錄</h3>
+              <a
+                href="/pos/receiving/history"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-baseline justify-between gap-3"
+              >
+                <h3 className="text-[18px] font-bold group-hover:underline">最近收貨紀錄</h3>
+                <span className="shrink-0 text-[13px] font-bold text-[#706c68] group-hover:text-[#171514]">查看全部 ↗</span>
+              </a>
               <ul className="mt-3 divide-y divide-[#ded6cb]">
                 {receipts.length === 0 && <li className="py-3 text-[14px] text-[#706c68]">未有進貨</li>}
                 {receipts.map((receipt) => (
@@ -612,5 +696,59 @@ export function PosReceiving() {
         </div>
       </div>
     </PosShell>
+  );
+}
+
+function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: () => void }) {
+  if (!state || state.status === "loading") {
+    return <p className="py-2 text-[13px] text-[#706c68]" role="status">讀取批次中…</p>;
+  }
+  if (state.status === "error") {
+    return (
+      <div className="flex items-center gap-3 py-2 text-[13px]" role="alert">
+        <span className="font-bold text-[#9a3412]">{state.message}</span>
+        <button type="button" onClick={onRetry} className="font-bold text-[#171514] underline">
+          再試一次
+        </button>
+      </div>
+    );
+  }
+  if (state.lots.length === 0) {
+    return (
+      <p className="py-2 text-[13px] text-[#706c68]">
+        暫無入庫批次紀錄{state.untracked > 0 ? `（有 ${state.untracked} 件庫存未分配批次）` : ""}
+      </p>
+    );
+  }
+  return (
+    <div className="overflow-hidden rounded-[12px] border border-[#ded6cb] bg-white">
+      <table className="w-full text-left text-[13px]">
+        <thead className="text-[12px] text-[#706c68]">
+          <tr>
+            <th className="px-3 py-2 font-bold">批次</th>
+            <th className="px-3 py-2 font-bold">成本</th>
+            <th className="px-3 py-2 font-bold">剩餘貨量</th>
+          </tr>
+        </thead>
+        <tbody>
+          {state.lots.map((lot) => (
+            <tr key={lot.id} className={cn("border-t border-[#ede7dd]", lot.remaining <= 0 && "text-[#9b958f]")}>
+              <td className="px-3 py-2">
+                <span className="font-bold tabular-nums">{lotReceivedDate(lot.receivedAt)}</span>
+                <span className="ml-2 text-[#706c68]">{lotDetail(lot)}</span>
+              </td>
+              <td className="px-3 py-2 font-bold tabular-nums">{formatLotCost(lot.unitCost)}</td>
+              <td className="px-3 py-2 tabular-nums">
+                <span className="font-bold">{lot.remaining}</span>
+                <span className="text-[#706c68]"> / {lot.quantity}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {state.untracked > 0 ? (
+        <p className="border-t border-[#ede7dd] px-3 py-2 text-[12px] text-[#706c68]">另有 {state.untracked} 件庫存未分配批次</p>
+      ) : null}
+    </div>
   );
 }
