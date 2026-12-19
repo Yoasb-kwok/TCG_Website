@@ -17,9 +17,8 @@ import {
   selectStorefrontSetCode,
 } from "@/lib/storefront-filters";
 import {
-  isInStockFilterHidden,
   STOREFRONT_MAX_PRICE,
-  visibleStorefrontSortOptions,
+  STOREFRONT_SORT_OPTIONS,
   type FilterState,
 } from "@/lib/storefront-query";
 import type { ProductSort, ProductsResponse } from "@/lib/types";
@@ -91,8 +90,7 @@ export function FilterPanel({
 }: FilterPanelProps) {
   const fieldId = (name: string) => `${idPrefix}-${name}`;
   const { grouped } = usePublicTaxonomy();
-  const sortOptions = visibleStorefrontSortOptions(grouped.SORT);
-  const showInStock = !isInStockFilterHidden(grouped.IN_STOCK);
+  const sortOptions = STOREFRONT_SORT_OPTIONS;
   const options = buildStorefrontFilterOptions(availableFilters, {
     productTypes: grouped.PRODUCT_TYPE,
     setCodes: grouped.SET_CODE,
@@ -139,18 +137,16 @@ export function FilterPanel({
         </label>
       ) : null}
 
-      {showInStock ? (
-        <label className="flex w-full cursor-pointer items-center gap-2 py-1 text-[13px] leading-[1.6] text-trtcg-ink">
-          <input
-            id={fieldId("in-stock")}
-            type="checkbox"
-            checked={filters.inStock}
-            onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
-            className="size-3.5 shrink-0 accent-[#080808]"
-          />
-          有現貨
-        </label>
-      ) : null}
+      <label className="flex w-full cursor-pointer items-center gap-2 py-1 text-[13px] leading-[1.6] text-trtcg-ink">
+        <input
+          id={fieldId("in-stock")}
+          type="checkbox"
+          checked={filters.inStock}
+          onChange={(event) => onChange({ ...filters, inStock: event.target.checked })}
+          className="size-3.5 shrink-0 accent-[#080808]"
+        />
+        有現貨
+      </label>
 
       <Accordion multiple defaultValue={openByDefault} className="gap-6">
         {options.types.length > 0 ? (

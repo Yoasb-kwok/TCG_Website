@@ -1,9 +1,5 @@
 import type { ProductFilters } from "@/lib/products";
 import { isSinglesListing } from "@/lib/single-groups";
-import {
-  isStorefrontOptionHidden,
-  type StorefrontVisibilityRow,
-} from "@/lib/storefront-visibility";
 import type { ProductSort, ProductType, ProductsResponse } from "@/lib/types";
 
 export const STOREFRONT_PAGE_SIZE = 24;
@@ -42,20 +38,6 @@ export const STOREFRONT_SORT_OPTIONS: { value: ProductSort; label: string }[] = 
   { value: "priceAsc", label: "價格由低至高" },
   { value: "priceDesc", label: "價格由高至低" },
 ];
-
-export const IN_STOCK_FILTER_VALUE = "inStock";
-
-/** Sort choices stay listed until an admin marks that value inactive. */
-export function visibleStorefrontSortOptions(
-  rows?: StorefrontVisibilityRow[] | null,
-): { value: ProductSort; label: string }[] {
-  return STOREFRONT_SORT_OPTIONS.filter((option) => !isStorefrontOptionHidden(rows, option.value));
-}
-
-/** 有現貨 stays on the filter until an admin marks that row inactive. */
-export function isInStockFilterHidden(rows?: StorefrontVisibilityRow[] | null): boolean {
-  return isStorefrontOptionHidden(rows, IN_STOCK_FILTER_VALUE);
-}
 
 const CATEGORY_FILTER_KEYS = [
   "type",

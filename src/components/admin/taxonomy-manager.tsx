@@ -24,7 +24,7 @@ import { optionMatchesSearch } from "@/lib/product-search";
 import { useTaxonomy } from "@/providers/taxonomy-provider";
 import type { TaxonomyOptionDto } from "@/lib/taxonomy-types";
 import {
-  ALL_TAXONOMY_KINDS,
+  ADMIN_TAXONOMY_TABS,
   TAXONOMY_KIND_META,
   type TaxonomyKind,
 } from "@/lib/taxonomy-types";
@@ -436,13 +436,13 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
             標籤管理
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            管理系列、稀有度、卡號、類型、屬性、商品類型、遊戲、語言、排序、有現貨。停用會隱藏前台篩選。
+            管理系列、稀有度、卡號、屬性、商品類型、遊戲。停用會隱藏前台篩選。
           </p>
         </>
       )}
 
       <div className={cn("flex flex-wrap gap-2", isPage ? "mt-0" : "mt-3")}>
-        {ALL_TAXONOMY_KINDS.map((kind) => (
+        {ADMIN_TAXONOMY_TABS.map((kind) => (
           <button
             key={kind}
             type="button"
