@@ -7,6 +7,7 @@ import { BuybackOfferFields } from "@/components/admin/buyback-offer-fields";
 import { CardCategoryField } from "@/components/admin/card-category-field";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { Button } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -451,11 +452,10 @@ export function ProductEditDialog({
 
           <div>
             <Label>商品圖片</Label>
-            <input
+            <FileInput
               ref={fileRef}
-              type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
-              className="mt-2 block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-pink-500/20 file:px-3 file:py-2 file:text-sm file:text-foreground"
+              className="mt-2"
               onChange={(e) => onPickImage(e.target.files?.[0] ?? null)}
             />
             {imagePreview && (
