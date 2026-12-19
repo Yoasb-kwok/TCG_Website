@@ -15,6 +15,7 @@ import {
   type LotTake,
   type OutboundPlan,
 } from "./fifo";
+import { deleteLotInDb, editLotInDb, type LotEditDb, type LotEditValues } from "./lot-edit";
 
 type Db = PrismaClient;
 
@@ -589,6 +590,26 @@ export async function deleteReceiptWithLots(receiptId: string) {
       await tx.posExpense.deleteMany({ where: { id: row.expenseId } });
       return { ok: true as const };
     });
+  } catch (error) {
+    if (isMissingInventoryTable(error)) return migrationRequired;
+    throw error;
+  }
+}
+
+export async function editInventoryLot(lotId: string, values: LotEditValues) {
+  if (!isDatabaseConfigured()) return fail(503, "DATABASE_UNAVAILABLE", "請先設定 DATABASE_URL");
+  try {
+    return await editLotInDb(getPrisma() as unknown as LotEditDb, lotId, values);
+  } catch (error) {
+    if (isMissingInventoryTable(error)) return migrationRequired;
+    throw error;
+  }
+}
+
+export async function deleteInventoryLot(lotId: string) {
+  if (!isDatabaseConfigured()) return fail(503, "DATABASE_UNAVAILABLE", "請先設定 DATABASE_URL");
+  try {
+    return await deleteLotInDb(getPrisma() as unknown as LotEditDb, lotId);
   } catch (error) {
     if (isMissingInventoryTable(error)) return migrationRequired;
     throw error;

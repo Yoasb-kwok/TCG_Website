@@ -1,10 +1,11 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip } from "@/components/catalog/catalog-hit-strip";
 import { SafeProductImage } from "@/components/catalog/safe-product-image";
+import { LotDeleteDialog, LotEditDialog, type LotChange } from "@/components/pos/pos-lot-dialogs";
 import { PosShell } from "@/components/pos/pos-nav";
 import { usePosTaxonomyChoices } from "@/components/pos/pos-shelf-filters";
 import {
@@ -101,6 +102,8 @@ export function PosReceiving() {
   const [inboundOpen, setInboundOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [lotsByVariant, setLotsByVariant] = useState<Record<string, LotState>>({});
+  const [lotAction, setLotAction] = useState<{ kind: "edit" | "delete"; lot: LotView; productName: string } | null>(null);
+  const [lotNotice, setLotNotice] = useState<{ variantId: string; text: string } | null>(null);
   const quantityRef = useRef<HTMLInputElement>(null);
 
   const searching = query.trim().length > 0;
@@ -114,8 +117,8 @@ export function PosReceiving() {
     setPage(1);
   };
 
-  const loadLots = async (variantId: string) => {
-    setLotsByVariant((current) => ({ ...current, [variantId]: { status: "loading" } }));
+  const loadLots = async (variantId: string, quiet = false) => {
+    if (!quiet) setLotsByVariant((current) => ({ ...current, [variantId]: { status: "loading" } }));
     try {
       const res = await fetch(`/api/pos/inventory/lots?variantId=${encodeURIComponent(variantId)}&includeEmpty=1`);
       const data = (await res.json().catch(() => ({}))) as {
@@ -299,6 +302,31 @@ export function PosReceiving() {
     if (undone) refreshLots([undone.variantId]);
     await loadReceipts();
   };
+
+  const applyLotChange = (change: LotChange, text: string) => {
+    setLotAction(null);
+    setProducts((current) =>
+      current.map((product) =>
+        product.variants.some((entry) => entry.id === change.variantId)
+          ? {
+              ...product,
+              variants: product.variants.map((entry) =>
+                entry.id === change.variantId ? { ...entry, stock: change.stock } : entry,
+              ),
+            }
+          : product,
+      ),
+    );
+    setLotNotice({ variantId: change.variantId, text });
+    void loadLots(change.variantId, true);
+    if (change.receiptId) loadReceipts().catch(() => undefined);
+  };
+
+  const stockOf = (variantId: string) =>
+    products.flatMap((product) => product.variants).find((entry) => entry.id === variantId)?.stock ?? 0;
+
+  const stockChangeText = (delta: number, stock: number) =>
+    delta === 0 ? `庫存不變（${stock}）` : `庫存 ${delta > 0 ? "+" : "-"}${Math.abs(delta)}，現為 ${stock}`;
 
   const scanIntoReceiving = async (code: string) => {
     setQuery(code);
@@ -507,7 +535,13 @@ export function PosReceiving() {
                         {open && (
                           <tr id={`lots-${item.id}`} className={active ? "bg-[#f3eeff]" : "bg-[#faf8f3]"}>
                             <td colSpan={6} className="px-4 pb-4 pt-1">
-                              <LotPanel state={lotState} onRetry={() => void loadLots(item.id)} />
+                              <LotPanel
+                                state={lotState}
+                                onRetry={() => void loadLots(item.id)}
+                                notice={lotNotice?.variantId === item.id ? lotNotice.text : ""}
+                                onEdit={(lot) => setLotAction({ kind: "edit", lot, productName: product.name })}
+                                onDelete={(lot) => setLotAction({ kind: "delete", lot, productName: product.name })}
+                              />
                             </td>
                           </tr>
                         )}
@@ -695,11 +729,40 @@ export function PosReceiving() {
           </aside>
         </div>
       </div>
+      <LotEditDialog
+        lot={lotAction?.kind === "edit" ? lotAction.lot : null}
+        productName={lotAction?.productName ?? ""}
+        stock={lotAction ? stockOf(lotAction.lot.variantId) : 0}
+        onClose={() => setLotAction(null)}
+        onSaved={(change) => applyLotChange(change, `已更新進貨紀錄。${stockChangeText(change.stockDelta, change.stock)}。`)}
+      />
+      <LotDeleteDialog
+        lot={lotAction?.kind === "delete" ? lotAction.lot : null}
+        productName={lotAction?.productName ?? ""}
+        stock={lotAction ? stockOf(lotAction.lot.variantId) : 0}
+        onClose={() => setLotAction(null)}
+        onDeleted={(change) => applyLotChange(change, `已刪除進貨紀錄。${stockChangeText(change.stockDelta, change.stock)}。`)}
+      />
     </PosShell>
   );
 }
 
-function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: () => void }) {
+const lotIconBtn =
+  "inline-flex size-8 items-center justify-center rounded-full text-[#706c68] hover:bg-[#ece6dc] hover:text-[#171514] focus-visible:outline-2 focus-visible:outline-[#171514]";
+
+function LotPanel({
+  state,
+  onRetry,
+  notice,
+  onEdit,
+  onDelete,
+}: {
+  state: LotState | undefined;
+  onRetry: () => void;
+  notice: string;
+  onEdit: (lot: LotView) => void;
+  onDelete: (lot: LotView) => void;
+}) {
   if (!state || state.status === "loading") {
     return <p className="py-2 text-[13px] text-[#706c68]" role="status">讀取批次中…</p>;
   }
@@ -713,11 +776,19 @@ function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: ()
       </div>
     );
   }
+  const noticeLine = notice ? (
+    <p role="status" className="px-3 py-2 text-[12px] font-bold text-[#166534]">
+      {notice}
+    </p>
+  ) : null;
   if (state.lots.length === 0) {
     return (
-      <p className="py-2 text-[13px] text-[#706c68]">
-        暫無入庫批次紀錄{state.untracked > 0 ? `（有 ${state.untracked} 件庫存未分配批次）` : ""}
-      </p>
+      <>
+        <p className="py-2 text-[13px] text-[#706c68]">
+          暫無入庫批次紀錄{state.untracked > 0 ? `（有 ${state.untracked} 件庫存未分配批次）` : ""}
+        </p>
+        {noticeLine}
+      </>
     );
   }
   return (
@@ -728,6 +799,9 @@ function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: ()
             <th className="px-3 py-2 font-bold">批次</th>
             <th className="px-3 py-2 font-bold">成本</th>
             <th className="px-3 py-2 font-bold">剩餘貨量</th>
+            <th className="w-20 px-2 py-2">
+              <span className="sr-only">操作</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -742,6 +816,26 @@ function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: ()
                 <span className="font-bold">{lot.remaining}</span>
                 <span className="text-[#706c68]"> / {lot.quantity}</span>
               </td>
+              <td className="px-2 py-1.5 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  aria-label="編輯進貨紀錄"
+                  title="編輯進貨紀錄"
+                  onClick={() => onEdit(lot)}
+                  className={lotIconBtn}
+                >
+                  <Pencil aria-hidden className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="刪除進貨紀錄"
+                  title="刪除進貨紀錄"
+                  onClick={() => onDelete(lot)}
+                  className={cn(lotIconBtn, "hover:bg-red-50 hover:text-[#9a3412]")}
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -749,6 +843,7 @@ function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: ()
       {state.untracked > 0 ? (
         <p className="border-t border-[#ede7dd] px-3 py-2 text-[12px] text-[#706c68]">另有 {state.untracked} 件庫存未分配批次</p>
       ) : null}
+      {noticeLine ? <div className="border-t border-[#ede7dd]">{noticeLine}</div> : null}
     </div>
   );
 }

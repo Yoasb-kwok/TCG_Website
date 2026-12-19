@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatLotCost, lotDetail, lotReceivedDate, sortLotsNewestFirst } from "./pos-lot-view";
+import {
+  formatLotCost,
+  lotDetail,
+  lotHktInputToIso,
+  lotHktInputValue,
+  lotReceivedDate,
+  lotReceivedDateTime,
+  lotStockDeltaLabel,
+  sortLotsNewestFirst,
+} from "./pos-lot-view";
 
 describe("pos lot view", () => {
   it("formats cost in HKD and keeps cents", () => {
@@ -25,5 +34,19 @@ describe("pos lot view", () => {
       { id: "b", receivedAt: "2026-03-01T00:00:00Z", createdAt: "2026-03-01T00:00:00Z" },
     ];
     assert.deepEqual(sortLotsNewestFirst(lots).map((lot) => lot.id), ["b", "a"]);
+  });
+
+  it("round-trips the edit form time in Hong Kong time", () => {
+    assert.equal(lotHktInputValue("2026-12-18T17:05:00.000Z"), "2026-12-19T01:05");
+    assert.equal(lotHktInputToIso("2026-12-19T01:05"), "2026-12-18T17:05:00.000Z");
+    assert.equal(lotHktInputToIso(""), null);
+    assert.equal(lotHktInputValue("bad"), "");
+    assert.equal(lotReceivedDateTime("2026-12-18T17:05:00.000Z"), "2026-12-19 01:05");
+  });
+
+  it("labels the stock change", () => {
+    assert.equal(lotStockDeltaLabel(2), "現有庫存將同步調整 +2");
+    assert.equal(lotStockDeltaLabel(-3), "現有庫存將同步調整 -3");
+    assert.equal(lotStockDeltaLabel(0), "現有庫存不變");
   });
 });
