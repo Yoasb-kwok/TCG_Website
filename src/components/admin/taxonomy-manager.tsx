@@ -32,6 +32,10 @@ import {
   FORM_FIELD_INPUT_CLASS,
   SEARCH_BAR_SELECT_CLASS,
 } from "@/lib/search-bar-styles";
+import {
+  isFallbackTaxonomyId,
+  TAXONOMY_BUILT_IN_DELETE_MESSAGE,
+} from "@/lib/taxonomy-mutations";
 import { cn } from "@/lib/utils";
 
 interface TaxonomyManagerProps {
@@ -286,7 +290,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
     setLocalError(null);
     setSuccess(null);
     try {
-      const res = await fetch(`/api/admin/taxonomy/${id}`, {
+      const res = await fetch(`/api/admin/taxonomy/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -312,16 +316,28 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("確定刪除此標籤？")) return;
+  const handleDelete = async (item: TaxonomyOptionDto) => {
+    if (isFallbackTaxonomyId(item.id)) {
+      setSuccess(null);
+      setLocalError(TAXONOMY_BUILT_IN_DELETE_MESSAGE);
+      return;
+    }
+    if (!confirm(`確定刪除「${item.label}」（代碼 ${item.value}）？`)) return;
     setBusy(true);
     setLocalError(null);
+    setSuccess(null);
     try {
-      const res = await fetch(`/api/admin/taxonomy/${id}`, { method: "DELETE" });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "刪除失敗");
-      if (editingId === id) cancelEdit();
-      setSuccess("已刪除");
+      const res = await fetch(
+        `/api/admin/taxonomy/${encodeURIComponent(item.id)}?kind=${encodeURIComponent(item.kind)}`,
+        { method: "DELETE" },
+      );
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        if (res.status === 404) await refresh();
+        throw new Error(data.error ?? "刪除失敗");
+      }
+      if (editingId === item.id) cancelEdit();
+      setSuccess(`已刪除「${item.label}」`);
       await refresh();
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : "刪除失敗");
@@ -334,9 +350,8 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
     setBusy(true);
     setLocalError(null);
     try {
-      const fallback = item.id.startsWith("fallback:");
-      const id = fallback ? encodeURIComponent(item.id) : item.id;
-      const res = await fetch(`/api/admin/taxonomy/${id}`, {
+      const fallback = isFallbackTaxonomyId(item.id);
+      const res = await fetch(`/api/admin/taxonomy/${encodeURIComponent(item.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -386,34 +401,24 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
     }
   };
 
-  const move = async (index: number, direction: -1 | 1) => {
-    const next = index + direction;
-    if (next < 0 || next >= items.length) return;
-    const orderedIds = items.map((i) => i.id);
-    [orderedIds[index], orderedIds[next]] = [
-      orderedIds[next],
-      orderedIds[index],
-    ];
-    await applyReorder(orderedIds);
-  };
-
-  const moveToTop = async (index: number) => {
-    if (index <= 0) return;
-    const id = items[index].id;
-    const orderedIds = [
-      id,
-      ...items.filter((_, i) => i !== index).map((i) => i.id),
-    ];
-    await applyReorder(orderedIds);
-  };
-
-  const moveToBottom = async (index: number) => {
-    if (index >= items.length - 1) return;
-    const id = items[index].id;
-    const orderedIds = [
-      ...items.filter((_, i) => i !== index).map((i) => i.id),
-      id,
-    ];
+  /** Reorders the whole scoped list so a search filter never drops hidden rows from the order. */
+  const moveItem = async (id: string, to: "up" | "down" | "top" | "bottom") => {
+    const orderedIds = scopedItems.map((i) => i.id);
+    const from = orderedIds.indexOf(id);
+    if (from < 0) return;
+    let insertAt: number;
+    if (to === "top" || to === "bottom") {
+      orderedIds.splice(from, 1);
+      insertAt = to === "top" ? 0 : orderedIds.length;
+    } else {
+      const visible = items.map((i) => i.id);
+      const neighbor = visible[visible.indexOf(id) + (to === "up" ? -1 : 1)];
+      if (!neighbor) return;
+      orderedIds.splice(from, 1);
+      const neighborAt = orderedIds.indexOf(neighbor);
+      insertAt = to === "up" ? neighborAt : neighborAt + 1;
+    }
+    orderedIds.splice(insertAt, 0, id);
     await applyReorder(orderedIds);
   };
 
@@ -824,7 +829,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                               <button
                                 type="button"
                                 disabled={busy || index === 0}
-                                onClick={() => moveToTop(index)}
+                                onClick={() => moveItem(item.id, "top")}
                                 className="rounded p-0.5 text-pink-400 hover:bg-pink-500/10 disabled:opacity-30"
                                 aria-label="移到最頂"
                                 title="移到最頂"
@@ -834,7 +839,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                               <button
                                 type="button"
                                 disabled={busy || index === 0}
-                                onClick={() => move(index, -1)}
+                                onClick={() => moveItem(item.id, "up")}
                                 className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
                                 aria-label="上移"
                                 title="上移"
@@ -844,7 +849,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                               <button
                                 type="button"
                                 disabled={busy || index === items.length - 1}
-                                onClick={() => move(index, 1)}
+                                onClick={() => moveItem(item.id, "down")}
                                 className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30"
                                 aria-label="下移"
                                 title="下移"
@@ -854,7 +859,7 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                               <button
                                 type="button"
                                 disabled={busy || index === items.length - 1}
-                                onClick={() => moveToBottom(index)}
+                                onClick={() => moveItem(item.id, "bottom")}
                                 className="rounded p-0.5 text-pink-400 hover:bg-pink-500/10 disabled:opacity-30"
                                 aria-label="移到最底"
                                 title="移到最底"
@@ -865,6 +870,14 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                           </td>
                           <td className="px-3 py-2 font-medium text-foreground">
                             {item.label}
+                            {isFallbackTaxonomyId(item.id) && (
+                              <span
+                                className="ml-2 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground"
+                                title="內建或由現有商品帶出，未儲存在標籤表；無法刪除，可按眼睛停用（隱藏）"
+                              >
+                                內建
+                              </span>
+                            )}
                           </td>
                           <td className="px-3 py-2 text-muted-foreground">
                             {item.value}
@@ -913,15 +926,26 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleDelete(item.id)}
-                                className="rounded p-1.5 text-red-400 hover:bg-red-500/10"
-                                aria-label="刪除"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                              {isFallbackTaxonomyId(item.id) ? (
+                                <span
+                                  className="rounded p-1.5 text-muted-foreground/40"
+                                  title="內建標籤無法刪除，可按眼睛停用（隱藏）"
+                                  aria-hidden
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleDelete(item)}
+                                  className="rounded p-1.5 text-red-400 hover:bg-red-500/10"
+                                  aria-label={`刪除 ${item.label}`}
+                                  title="刪除"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </>

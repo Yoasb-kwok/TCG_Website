@@ -125,18 +125,12 @@ export function supplementTaxonomyGroups(
     (row) => !DEFAULT_TAXONOMY_ROWS.some((item) => item.kind === "CARD_CATEGORY" && item.value === row.value),
   );
 
-  if (next.POKEMON_ATTRIBUTE.length === 0) {
-    next.POKEMON_ATTRIBUTE = addMissing(
-      next.POKEMON_ATTRIBUTE,
-      "POKEMON_ATTRIBUTE",
-      defaultsFor("POKEMON_ATTRIBUTE"),
-    );
-  }
-  next.POKEMON_ATTRIBUTE = addMissing(
-    next.POKEMON_ATTRIBUTE,
-    "POKEMON_ATTRIBUTE",
-    supplements.attributes.map((value) => ({ value, label: value })),
-  );
+  // Built-in attributes stay listed after the first stored row; otherwise saving
+  // one attribute would make every unsaved built-in vanish from the admin list.
+  next.POKEMON_ATTRIBUTE = addMissing(next.POKEMON_ATTRIBUTE, "POKEMON_ATTRIBUTE", [
+    ...defaultsFor("POKEMON_ATTRIBUTE"),
+    ...supplements.attributes.map((value) => ({ value, label: value })),
+  ]);
 
   const typeSource = next.PRODUCT_TYPE.length === 0 ? [] : next.PRODUCT_TYPE;
   next.PRODUCT_TYPE = addMissing(typeSource, "PRODUCT_TYPE", [

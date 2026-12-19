@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-server";
 import { batchGenerateCardNumbers } from "@/lib/taxonomy-db";
+import { taxonomyErrorResponse } from "@/lib/taxonomy-mutations";
 
 export async function POST(request: NextRequest) {
   const authCheck = await requireAdmin();
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "批次產生失敗";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const { status, error } = taxonomyErrorResponse(err, "批次產生失敗");
+    return NextResponse.json({ error }, { status });
   }
 }
