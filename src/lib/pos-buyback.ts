@@ -1,3 +1,4 @@
+import { BUYBACK_SINGLE_ONLY_ERROR, productTypeSupportsBuyback } from "@/lib/buyback-catalog";
 import { leadingCollectorIndex } from "@/lib/card-number-format";
 import { formatStaffMoney } from "@/lib/format";
 import { productSearchNeedles } from "@/lib/product-search";
@@ -50,6 +51,11 @@ const HKT = "Asia/Hong_Kong";
 
 export function catalogExternalId(catalogCardId: string) {
   return `catalog:${catalogCardId}`;
+}
+
+/** 收卡只收單卡。其他貨品回傳要顯示給店員的錯誤。 */
+export function buybackProductTypeError(type: string | null | undefined): string | null {
+  return productTypeSupportsBuyback(type) ? null : BUYBACK_SINGLE_ONLY_ERROR;
 }
 
 export function buybackTotal(quantity: number, unitBuyPrice: number) {

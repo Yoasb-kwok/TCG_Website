@@ -16,11 +16,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { SearchInput } from "@/components/ui/search-input";
 import { SEARCH_BAR_SELECT_CLASS } from "@/lib/search-bar-styles";
-import {
-  catalogBuybackPriceLabel,
-  catalogNeedsBuybackLabel,
-  catalogTargetBuybackQtyLabel,
-} from "@/lib/buyback-catalog";
+import { catalogBuybackSummary } from "@/lib/buyback-catalog";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import { cn } from "@/lib/utils";
@@ -58,7 +54,7 @@ export interface AdminProduct {
 const PAGE_SIZE = 30;
 
 export const PRODUCTS_PAGE_NOTE =
-  "這裡只建立貨品。售價和數量在「倉存」點算，撳「進貨」入庫，成本會同時記入損益。回收價和希望回收數量在建立或編輯商品時設定，收卡畫面只顯示。";
+  "這裡只建立貨品。售價和數量在「倉存」點算，撳「進貨」入庫，成本會同時記入損益。回收只適用於單卡：單卡的回收價和希望回收數量在建立或編輯時設定，收卡畫面只顯示。";
 
 export function ProductsTable() {
   const { labelFor, optionsFor } = useTaxonomy();
@@ -327,6 +323,7 @@ export function ProductsTable() {
               const v = p.variants[0];
               if (!v) return null;
               const isSelected = selected.has(p.id);
+              const buybackSummary = catalogBuybackSummary(p.type, v);
               return (
                 <tr
                   key={p.id}
@@ -366,13 +363,9 @@ export function ProductsTable() {
                         <p className="text-xs text-muted-foreground/80">
                           {p.cardSet ?? "—"}
                         </p>
-                        <p className="text-xs text-muted-foreground/80">
-                          {catalogBuybackPriceLabel(v.buybackPrice)}
-                          {" · "}
-                          {catalogTargetBuybackQtyLabel(v.targetBuybackQty)}
-                          {" · "}
-                          {catalogNeedsBuybackLabel(v.needsBuyback)}
-                        </p>
+                        {buybackSummary && (
+                          <p className="text-xs text-muted-foreground/80">{buybackSummary}</p>
+                        )}
                       </div>
                     </div>
                   </td>

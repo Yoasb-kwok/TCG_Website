@@ -3,15 +3,20 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CatalogBuybackOffer } from "@/components/pos/catalog-buyback-offer";
+import { PRODUCT_TYPES } from "./constants";
 import {
+  BUYBACK_SINGLE_ONLY_ERROR,
+  CLEARED_CATALOG_BUYBACK,
   catalogBuybackPatch,
   catalogBuybackPayload,
   catalogBuybackPriceLabel,
+  catalogBuybackSummary,
   catalogNeedsBuybackLabel,
   catalogTargetBuybackQtyLabel,
   parseCatalogBuybackPrice,
   parseNeedsBuyback,
   parseTargetBuybackQty,
+  productTypeSupportsBuyback,
 } from "./buyback-catalog";
 import { prepareBuyback } from "./pos-buyback";
 
@@ -95,5 +100,45 @@ describe("catalog buyback offer", () => {
     if (!result.ok) return;
     assert.equal(result.draft.quantity, 5);
     assert.equal(result.draft.unitBuyPrice, 8);
+  });
+});
+
+describe("buyback is single-card only", () => {
+  const offer = { buybackPrice: 12.5, targetBuybackQty: 3, needsBuyback: true };
+
+  it("only SINGLE supports buyback", () => {
+    assert.equal(productTypeSupportsBuyback("SINGLE"), true);
+    for (const type of PRODUCT_TYPES.map((item) => item.value).filter((value) => value !== "SINGLE")) {
+      assert.equal(productTypeSupportsBuyback(type), false, type);
+    }
+    assert.equal(productTypeSupportsBuyback("PLAYMAT"), false);
+    assert.equal(productTypeSupportsBuyback("single"), false);
+    assert.equal(productTypeSupportsBuyback(""), false);
+    assert.equal(productTypeSupportsBuyback(null), false);
+    assert.equal(productTypeSupportsBuyback(undefined), false);
+  });
+
+  it("product list shows the buyback line for 單卡 only", () => {
+    const line = catalogBuybackSummary("SINGLE", offer);
+    assert.ok(line);
+    assert.match(line, /回收價/);
+    assert.match(line, /希望回收數量 3/);
+    assert.match(line, /是否需回收 是/);
+    assert.equal(
+      catalogBuybackSummary("SINGLE", {}),
+      "回收價 未設定 · 希望回收數量 未設定 · 是否需回收 否",
+    );
+    for (const type of ["FOOD_BEVERAGE", "SEALED_BOX", "BOOSTER_PACK", "GIFT_BOX", "ACCESSORY"]) {
+      assert.equal(catalogBuybackSummary(type, offer), null, type);
+    }
+  });
+
+  it("clears every buyback column and explains the rule in Chinese", () => {
+    assert.deepEqual(CLEARED_CATALOG_BUYBACK, {
+      buybackPrice: null,
+      targetBuybackQty: null,
+      needsBuyback: false,
+    });
+    assert.match(BUYBACK_SINGLE_ONLY_ERROR, /單卡/);
   });
 });

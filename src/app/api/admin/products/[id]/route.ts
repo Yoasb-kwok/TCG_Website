@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeCardCategory } from "@/lib/card-category";
-import { catalogBuybackPatch } from "@/lib/buyback-catalog";
+import { CLEARED_CATALOG_BUYBACK, catalogBuybackPatch } from "@/lib/buyback-catalog";
 import { requireAdmin } from "@/lib/auth-server";
 import {
   describeProductWriteError,
@@ -77,11 +77,6 @@ export async function PATCH(
     needsBuyback?: boolean | null | "";
   };
 
-  const offer = catalogBuybackPatch(body);
-  if (!offer.ok) {
-    return NextResponse.json({ error: offer.error }, { status: 400 });
-  }
-
   const prisma = getPrisma();
   const existing = await prisma.product.findUnique({
     where: { id },
@@ -97,13 +92,16 @@ export async function PATCH(
     return NextResponse.json({ error: "商品缺少規格資料" }, { status: 400 });
   }
 
-  const needsBuyback = readNeedsBuyback(body.needsBuyback);
-  if (needsBuyback === "invalid") {
-    return NextResponse.json({ error: "是否需回收必須是布林值" }, { status: 400 });
-  }
-
   try {
     if (isSingleProductType(existing.type)) {
+      const offer = catalogBuybackPatch(body);
+      if (!offer.ok) {
+        return NextResponse.json({ error: offer.error }, { status: 400 });
+      }
+      const needsBuyback = readNeedsBuyback(body.needsBuyback);
+      if (needsBuyback === "invalid") {
+        return NextResponse.json({ error: "是否需回收必須是布林值" }, { status: 400 });
+      }
       if (!body.name?.trim() || !body.setCode || !body.rarityTier) {
         return NextResponse.json(
           { error: "請填寫卡牌名稱、系列與稀有度" },
@@ -142,6 +140,9 @@ export async function PATCH(
           { status: 400 },
         );
       }
+      if (body.type !== undefined && isSingleProductType(body.type)) {
+        return NextResponse.json({ error: "不可把其他貨品改成單卡" }, { status: 400 });
+      }
       const product = await updateManualSealed(id, variantId, {
         name: body.name.trim(),
         type: body.type ?? existing.type,
@@ -151,11 +152,8 @@ export async function PATCH(
         description: body.description,
         imageUrl: body.imageUrl,
         barcode: body.barcode,
-        ...offer.data,
       });
-      const needsBuybackPersisted =
-        needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
-      return NextResponse.json({ product, needsBuybackPersisted });
+      return NextResponse.json({ product });
     }
 
     if (isAccessoryProductType(existing.type)) {
@@ -172,27 +170,21 @@ export async function PATCH(
         stock: body.stock,
         imageUrl: body.imageUrl,
         barcode: body.barcode,
-        ...offer.data,
         ...accessoryTypeSetFromBody(body),
       });
-      const needsBuybackPersisted =
-        needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
-      return NextResponse.json({ product, needsBuybackPersisted });
+      return NextResponse.json({ product });
     }
 
     if (body.name) {
       await prisma.product.update({ where: { id }, data: { name: body.name } });
     }
-    if (
-      body.variantId &&
-      (body.price != null || body.stock != null || Object.keys(offer.data).length > 0)
-    ) {
+    if (body.variantId) {
       await prisma.productVariant.update({
         where: { id: variantId },
         data: {
           ...(body.price != null ? { price: body.price } : {}),
           ...(body.stock != null ? { stock: body.stock } : {}),
-          ...offer.data,
+          ...CLEARED_CATALOG_BUYBACK,
         },
       });
     }
@@ -204,9 +196,7 @@ export async function PATCH(
       where: { id },
       include: { variants: true, images: true },
     });
-    const needsBuybackPersisted =
-      needsBuyback === "omit" ? undefined : await persistNeedsBuyback(variantId, needsBuyback);
-    return NextResponse.json({ product, needsBuybackPersisted });
+    return NextResponse.json({ product });
   } catch (err) {
     return NextResponse.json({ error: describeProductWriteError(err, "更新失敗") }, { status: 400 });
   }

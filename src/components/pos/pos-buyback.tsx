@@ -22,7 +22,7 @@ import {
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
 import { formatPrice, formatStaffMoney } from "@/lib/format";
 import { CatalogBuybackOffer } from "@/components/pos/catalog-buyback-offer";
-import { buybackDayTotal, buybackPriceCopy } from "@/lib/pos-buyback";
+import { buybackDayTotal, buybackPriceCopy, buybackProductTypeError } from "@/lib/pos-buyback";
 import { posShelfNeedsFullList } from "@/lib/pos-catalog-filter";
 import type { Buyback } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductWithVariants } from "@/lib/types";
@@ -51,9 +51,11 @@ function successCopy(data: BuybackResponse) {
   return `已收卡。${stock}`;
 }
 
+/** 收卡只收單卡，貨架固定篩選單卡。 */
+const BUYBACK_KIND = "SINGLE";
+
 export function PosBuyback() {
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
   const [setCode, setSetCode] = useState("");
   const [rarityTier, setRarityTier] = useState("");
   const [page, setPage] = useState(1);
@@ -76,7 +78,7 @@ export function PosBuyback() {
   const [pending, setPending] = useState(false);
 
   const searching = query.trim().length > 0;
-  const needsFullList = posShelfNeedsFullList({ search: query, type: kind, setCode, rarityTier });
+  const needsFullList = posShelfNeedsFullList({ search: query, type: BUYBACK_KIND, setCode, rarityTier });
 
   const loadBuybacks = async () => {
     const res = await fetch("/api/pos/buyback");
@@ -112,7 +114,7 @@ export function PosBuyback() {
         const data = await fetchCatalogProducts(
           {
             search: query,
-            type: kind || undefined,
+            type: BUYBACK_KIND,
             setCodes: setCode ? [setCode] : undefined,
             rarityTiers: rarityTier ? [rarityTier] : undefined,
           },
@@ -138,7 +140,7 @@ export function PosBuyback() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, page, refreshKey, setCode, kind, rarityTier, needsFullList]);
+  }, [query, searching, page, refreshKey, setCode, rarityTier, needsFullList]);
 
   const selectedProduct = selection?.kind === "variant" ? selection.product : null;
   const selectedVariant =
@@ -236,6 +238,11 @@ export function PosBuyback() {
         setError("沒有完全相符嘅條碼或 SKU。可以喺卡表結果揀這張卡。");
         return;
       }
+      const typeError = buybackProductTypeError(match.product.type);
+      if (typeError) {
+        setError(typeError);
+        return;
+      }
       setProducts((current) =>
         current.some((product) => product.id === match.product.id) ? current : [match.product, ...current],
       );
@@ -245,7 +252,9 @@ export function PosBuyback() {
     }
   };
 
-  const shelf = products.filter((product) => product.variants.length > 0);
+  const shelf = products.filter(
+    (product) => product.variants.length > 0 && buybackProductTypeError(product.type) === null,
+  );
   const catalogCard = selection?.kind === "catalog" ? selection.card : null;
   const selectionName = selectedProduct?.name ?? (catalogCard ? catalogHitName(catalogCard) : "");
   const activeBuys = buybacks.filter((row) => !row.voided);
@@ -256,7 +265,7 @@ export function PosBuyback() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className={posTitle}>收卡</h1>
-            <p className={posSub}>搜尋卡牌、確認品相與收購價，完成店內收卡。</p>
+            <p className={posSub}>只收單卡。搜尋卡牌、確認品相與收購價，完成店內收卡。</p>
           </div>
           <BarcodeScanButton
             label="開啟掃描器"
@@ -281,13 +290,9 @@ export function PosBuyback() {
               <BarcodeScanButton label="掃描卡牌" className={cn(posLavenderBtn, "w-[140px] border-0")} onDetect={(code) => void scanIntoBuyback(code)} />
             </div>
             <PosShelfFilters
-              kind={kind}
+              kind={BUYBACK_KIND}
               setCode={setCode}
               rarityTier={rarityTier}
-              onKind={(value) => {
-                setKind(value);
-                setPage(1);
-              }}
               onSetCode={(value) => {
                 setSetCode(value);
                 setPage(1);

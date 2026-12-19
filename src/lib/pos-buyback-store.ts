@@ -6,6 +6,7 @@ import {
   catalogExternalId,
   catalogListingName,
   hktDayRange,
+  buybackProductTypeError,
   pickBuybackVariant,
   prepareBuyback,
   type BuybackDraftInput,
@@ -119,6 +120,8 @@ async function commitFileBuyback(draft: ReturnType<typeof prepareBuyback> & { ok
   }
   const demo = findDemoVariant(input.variantId);
   if (!demo) return { ok: false, error: "找不到這件貨", status: 404 };
+  const typeError = buybackProductTypeError(demo.product.type);
+  if (typeError) return { ok: false, error: typeError, status: 400 };
 
   const createdAt = new Date().toISOString();
   const expense = await createExpense({
@@ -179,6 +182,7 @@ async function matchListedVariant(card: {
   const prisma = getPrisma();
   const products = await prisma.product.findMany({
     where: {
+      type: "SINGLE",
       OR: [
         { externalCardId: catalogExternalId(card.id) },
         { setCode: { equals: card.set.code, mode: "insensitive" } },
@@ -301,9 +305,11 @@ export async function commitBuyback(input: BuybackDraftInput): Promise<BuybackRe
     if (prepared.draft.variantId) {
       const variant = await prisma.productVariant.findUnique({
         where: { id: prepared.draft.variantId },
-        include: { product: { select: { id: true, name: true } } },
+        include: { product: { select: { id: true, name: true, type: true } } },
       });
       if (!variant) return { ok: false, error: "找不到這件貨", status: 404 };
+      const typeError = buybackProductTypeError(variant.product.type);
+      if (typeError) return { ok: false, error: typeError, status: 400 };
       productId = variant.product.id;
       variantId = variant.id;
       name = variant.product.name;

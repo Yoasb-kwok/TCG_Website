@@ -9,6 +9,7 @@ import {
   describeProductWriteError,
 } from "@/lib/admin-products";
 import { productListOrderBy } from "@/lib/product-list-order";
+import { isSingleProductType } from "@/lib/product-type-display";
 import { rankProductIdsByRarity } from "@/lib/rarity-order";
 import { productSearchOr } from "@/lib/product-search";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
@@ -103,17 +104,17 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json();
-  const offer = catalogBuybackPayload(
-    body?.buybackPrice,
-    body?.targetBuybackQty,
-    body?.needsBuyback,
-  );
-  if (!offer.ok) {
-    return NextResponse.json({ error: offer.error }, { status: 400 });
-  }
 
   try {
-    if (body.kind === "single") {
+    if (body?.kind === "single") {
+      const offer = catalogBuybackPayload(
+        body.buybackPrice,
+        body.targetBuybackQty,
+        body.needsBuyback,
+      );
+      if (!offer.ok) {
+        return NextResponse.json({ error: offer.error }, { status: 400 });
+      }
       if (!body.name || !body.setCode || !body.rarityTier || !body.imageUrl) {
         return NextResponse.json({ error: "缺少必填欄位" }, { status: 400 });
       }
@@ -137,9 +138,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ product });
     }
 
-    if (body.kind === "sealed") {
+    if (body?.kind === "sealed") {
       if (!body.name || !body.imageUrl) {
         return NextResponse.json({ error: "缺少商品名稱或圖片" }, { status: 400 });
+      }
+      if (typeof body.type === "string" && isSingleProductType(body.type)) {
+        return NextResponse.json({ error: "單卡請使用單卡上架" }, { status: 400 });
       }
       const product = await createManualSealed({
         name: body.name,
@@ -150,14 +154,11 @@ export async function POST(request: NextRequest) {
         description: body.description,
         imageUrl: body.imageUrl,
         barcode: body.barcode,
-        buybackPrice: offer.buybackPrice,
-        targetBuybackQty: offer.targetBuybackQty,
-        needsBuyback: offer.needsBuyback,
       });
       return NextResponse.json({ product });
     }
 
-    if (body.kind === "accessory") {
+    if (body?.kind === "accessory") {
       const product = await createManualAccessory({
         name: body.name,
         description: body.description,
@@ -165,9 +166,6 @@ export async function POST(request: NextRequest) {
         stock: Number.isFinite(Number(body.stock)) ? Number(body.stock) : 0,
         imageUrl: body.imageUrl,
         barcode: body.barcode,
-        buybackPrice: offer.buybackPrice,
-        targetBuybackQty: offer.targetBuybackQty,
-        needsBuyback: offer.needsBuyback,
         type: body.type,
         setCode: body.setCode,
       });

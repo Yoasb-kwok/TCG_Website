@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { BUYBACK_SINGLE_ONLY_ERROR } from "./buyback-catalog";
 import { commitBuyback } from "./pos-buyback-store";
 import {
   buybackDayTotal,
   buybackPriceCopy,
+  buybackProductTypeError,
   buybackTotal,
   catalogCardMatchesProduct,
   hktDayKey,
@@ -231,6 +233,37 @@ describe("commitBuyback", () => {
         unitBuyPrice: 10,
       });
       assert.deepEqual(result, { ok: false, error: "收銀資料庫未設定", status: 400 });
+    } finally {
+      if (previousVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = previousVercel;
+      if (previousDatabase === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabase;
+    }
+  });
+});
+
+describe("buybackProductTypeError", () => {
+  it("accepts 單卡 and rejects every other product type", () => {
+    assert.equal(buybackProductTypeError("SINGLE"), null);
+    for (const type of ["FOOD_BEVERAGE", "SEALED_BOX", "BOOSTER_PACK", "GIFT_BOX", "ACCESSORY", undefined]) {
+      assert.equal(buybackProductTypeError(type), BUYBACK_SINGLE_ONLY_ERROR);
+    }
+  });
+});
+
+describe("commitBuyback without a database", () => {
+  it("rejects a non-single product before writing anything", async () => {
+    const previousVercel = process.env.VERCEL;
+    const previousDatabase = process.env.DATABASE_URL;
+    delete process.env.VERCEL;
+    delete process.env.DATABASE_URL;
+    try {
+      const result = await commitBuyback({
+        variantId: "var-4-sealed",
+        quantity: 1,
+        unitBuyPrice: 10,
+      });
+      assert.deepEqual(result, { ok: false, error: BUYBACK_SINGLE_ONLY_ERROR, status: 400 });
     } finally {
       if (previousVercel === undefined) delete process.env.VERCEL;
       else process.env.VERCEL = previousVercel;
