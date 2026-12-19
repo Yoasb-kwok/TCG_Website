@@ -668,7 +668,15 @@ export function PosReceiving() {
             </div>
 
             <div className="rounded-[20px] border border-[rgba(222,214,203,0.7)] bg-white p-5 shadow-[0_10px_14px_rgba(74,44,22,0.1)]">
-              <h3 className="text-[18px] font-bold">最近收貨紀錄</h3>
+              <a
+                href="/pos/receiving/history"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-baseline justify-between gap-3"
+              >
+                <h3 className="text-[18px] font-bold group-hover:underline">最近收貨紀錄</h3>
+                <span className="shrink-0 text-[13px] font-bold text-[#706c68] group-hover:text-[#171514]">查看全部 ↗</span>
+              </a>
               <ul className="mt-3 divide-y divide-[#ded6cb]">
                 {receipts.length === 0 && <li className="py-3 text-[14px] text-[#706c68]">未有進貨</li>}
                 {receipts.map((receipt) => (
