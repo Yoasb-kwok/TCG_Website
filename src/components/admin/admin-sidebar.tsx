@@ -6,7 +6,6 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Library,
-  FileSpreadsheet,
   Package,
   Tags,
   Trophy,
@@ -27,7 +26,6 @@ const ICONS: Record<(typeof MERCHANT_SIDEBAR_LINKS)[number]["href"], LucideIcon>
   "/admin": LayoutDashboard,
   "/admin/taxonomy": Tags,
   "/admin/catalog": Library,
-  "/admin/data": FileSpreadsheet,
   "/admin/accounts": Users,
   "/admin/preorders": ClipboardList,
   "/admin/content": FilePenLine,

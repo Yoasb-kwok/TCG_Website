@@ -18,6 +18,11 @@ describe("merchant sidebar", () => {
       MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/preorders" && link.label === "預購及轉帳"),
       true,
     );
+    assert.equal(labels.includes("商品 CSV"), false);
+    assert.equal(
+      MERCHANT_SIDEBAR_LINKS.some((link) => (link.href as string) === "/admin/data"),
+      false,
+    );
     for (const banned of STAFF_NAV_EXCLUDED) {
       assert.equal(labels.includes(banned), false, banned);
     }

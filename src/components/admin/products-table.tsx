@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { ManualSingleForm } from "@/components/admin/manual-single-form";
+import { ProductCsvActions } from "@/components/admin/product-csv-actions";
 import { ProductEditDialog } from "@/components/admin/product-edit-dialog";
 import { SealedAccessoryForm } from "@/components/admin/sealed-accessory-form";
 import { Button } from "@/components/ui/button";
@@ -190,12 +191,15 @@ export function ProductsTable() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">已上架商品</h2>
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          上架商品
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ProductCsvActions onImported={handleCreated} />
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" />
+            上架商品
+          </Button>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
