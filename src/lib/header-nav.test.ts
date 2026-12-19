@@ -6,8 +6,10 @@ describe("storefront header nav", () => {
   it("lists the agreed columns and no invented pages", () => {
     assert.deepEqual(
       HEADER_NAV.map((item) => item.label),
-      ["寶可夢", "符文戰場", "商品", "最新預訂", "會員計劃", "卡牌服務"],
+      ["寶可夢", "符文戰場", "商品", "最新預訂", "會員計劃", "活動消息", "卡牌服務"],
     );
+    assert.equal(HEADER_NAV.find((item) => item.id === "events")?.href, "/events");
+    assert.equal(HEADER_NAV.find((item) => item.id === "events")?.children, undefined);
     assert.equal(HEADER_NAV.find((item) => item.id === "pokemon")?.href, "/products?game=pokemon");
     assert.deepEqual(
       HEADER_NAV.find((item) => item.id === "pokemon")?.children?.map((child) => child.label),
@@ -32,6 +34,14 @@ describe("storefront header nav", () => {
     assert.equal(labels.includes("店賽"), false);
     assert.equal(labels.includes("攻略與消息"), false);
     assert.equal(labels.includes("寄賣卡牌"), false);
+    assert.equal(labels.includes("社群看板"), false);
+  });
+
+  it("highlights 活動消息 only on the public events page", () => {
+    const events = HEADER_NAV.find((item) => item.id === "events");
+    assert.ok(events);
+    assert.equal(headerNavItemCurrent(events, { pathname: "/events", game: "", latest: false }), true);
+    assert.equal(headerNavItemCurrent(events, { pathname: "/products", game: "", latest: false }), false);
   });
 
   it("hides a header game or product type only after that row is inactive", () => {

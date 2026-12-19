@@ -1,4 +1,5 @@
 import { LATEST_LISTING_HREF } from "@/lib/constants";
+import { EVENT_NEWS_HREF, EVENT_NEWS_LABEL } from "@/lib/event-news";
 import { POKEMON_TYPE_LINKS, visiblePokemonTypeLinks } from "@/lib/storefront-game-lines";
 import {
   isStorefrontOptionHidden,
@@ -39,6 +40,7 @@ export const HEADER_NAV: readonly HeaderNavItem[] = [
   { id: "products", label: "商品", href: "/products" },
   { id: "latest", label: "最新預訂", href: LATEST_LISTING_HREF },
   { id: "membership", label: "會員計劃", href: "/membership" },
+  { id: "events", label: EVENT_NEWS_LABEL, href: EVENT_NEWS_HREF },
   {
     id: "services",
     label: "卡牌服務",
@@ -78,7 +80,6 @@ export function headerNavItemCurrent(
   if (item.id === "products") {
     return input.pathname === "/products" && !input.game && !input.latest;
   }
-  if (item.id === "membership") return input.pathname === "/membership";
-  if (item.children) return item.children.some((child) => child.href === input.pathname);
+  if (item.id === "membership") return input.pathname === "/membership";  if (item.children) return item.children.some((child) => child.href === input.pathname);
   return item.href === input.pathname;
 }

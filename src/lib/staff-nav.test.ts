@@ -14,6 +14,11 @@ describe("merchant sidebar", () => {
       MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/preorders" && link.label === "預購及轉帳"),
       true,
     );
+    assert.equal(
+      MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/community" && link.label === "活動消息"),
+      true,
+    );
+    assert.equal(labels.includes("社群看板"), false);
     for (const banned of STAFF_NAV_EXCLUDED) {
       assert.equal(labels.includes(banned), false, banned);
     }

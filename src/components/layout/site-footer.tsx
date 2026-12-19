@@ -77,8 +77,8 @@ export function SiteFooter({
             <Link href="/recycle" className={columnLink}>
               單卡回收
             </Link>
-            <Link href="/community" className={columnLink}>
-              社群看板
+            <Link href="/events" className={columnLink}>
+              活動消息
             </Link>
           </div>
           <div className="flex flex-col gap-3 xl:w-[260px]">
