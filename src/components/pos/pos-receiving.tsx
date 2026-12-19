@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip } from "@/components/catalog/catalog-hit-strip";
+import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import { PosShell } from "@/components/pos/pos-nav";
 import { usePosTaxonomyChoices } from "@/components/pos/pos-shelf-filters";
 import {
@@ -18,7 +19,7 @@ import {
 } from "@/components/pos/pos-ui";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
-import { inventoryListReady, inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
+import { inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
 import { formatPrice } from "@/lib/format";
 import type { Receipt } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductSort, ProductWithVariants } from "@/lib/types";
@@ -38,10 +39,10 @@ type StockFilter = (typeof STOCK_FILTERS)[number]["value"];
 
 function stockTags(stock: number, price: number, foil: boolean) {
   const tags: { label: string; className: string }[] = [];
-  if (stock <= 0) tags.push({ label: "缺貨", className: "bg-red-500/15 text-red-400" });
-  else if (stock <= 2) tags.push({ label: "低庫存", className: "bg-amber-500/15 text-amber-300" });
+  if (stock <= 0) tags.push({ label: "缺貨", className: "bg-red-100 text-red-800" });
+  else if (stock <= 2) tags.push({ label: "低庫存", className: "bg-amber-100 text-amber-900" });
   if (price <= 0) tags.push({ label: "未定價", className: "bg-muted text-muted-foreground" });
-  if (foil) tags.push({ label: "閃", className: "bg-pink-500/20 text-pink-300" });
+  if (foil) tags.push({ label: "閃", className: "bg-pink-100 text-pink-800" });
   return tags;
 }
 
@@ -93,36 +94,14 @@ export function PosReceiving() {
   const quantityRef = useRef<HTMLInputElement>(null);
 
   const searching = query.trim().length > 0;
-  const listReady = inventoryListReady({ search: query, type: kind, setCode, rarityTier });
-  const needsFullList = inventoryNeedsFullList({
-    search: query,
-    type: kind,
-    setCode,
-    rarityTier,
-    stock: stockFilter,
-  });
-
-  const clearShelf = () => {
-    setProducts([]);
-    setCatalogCards([]);
-    setCatalogTotal(0);
-    setTotal(0);
-    setComplete(true);
-  };
+  const needsFullList = inventoryNeedsFullList({ search: query, stock: stockFilter });
 
   const narrow = (patch: { query?: string; kind?: string; setCode?: string; rarityTier?: string }) => {
-    const next = {
-      search: patch.query ?? query,
-      type: patch.kind ?? kind,
-      setCode: patch.setCode ?? setCode,
-      rarityTier: patch.rarityTier ?? rarityTier,
-    };
     if (patch.query !== undefined) setQuery(patch.query);
     if (patch.kind !== undefined) setKind(patch.kind);
     if (patch.setCode !== undefined) setSetCode(patch.setCode);
     if (patch.rarityTier !== undefined) setRarityTier(patch.rarityTier);
     setPage(1);
-    if (!inventoryListReady(next)) clearShelf();
   };
 
   const loadReceipts = async () => {
@@ -136,7 +115,6 @@ export function PosReceiving() {
   }, []);
 
   useEffect(() => {
-    if (!listReady) return;
     let cancelled = false;
     const handle = window.setTimeout(() => {
       const run = async () => {
@@ -172,7 +150,7 @@ export function PosReceiving() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, sort, kind, setCode, rarityTier, page, listReady, needsFullList, refreshKey]);
+  }, [query, searching, sort, kind, setCode, rarityTier, page, needsFullList, refreshKey]);
 
   const selected =
     products.find((product) => product.variants.some((entry) => entry.id === selectedVariantId)) ?? null;
@@ -285,7 +263,7 @@ export function PosReceiving() {
     }
   };
 
-  const rows = (listReady ? products : [])
+  const rows = products
     .flatMap((product) =>
       product.variants
         .filter((item) => matchesStock(item.stock, item.price, stockFilter))
@@ -316,7 +294,7 @@ export function PosReceiving() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className={posTitle}>倉存</h1>
-            <p className={posSub}>先用類型、系列或稀有度收窄，再收貨入庫。不會一次列出全部貨品。</p>
+            <p className={posSub}>列出全部貨品，可用類型、系列或稀有度收窄，再收貨入庫。</p>
           </div>
           <BarcodeScanButton label="開始掃描" className={cn(posBlackBtn, "w-[160px] border-0")} onDetect={(code) => void scanIntoReceiving(code)} />
         </div>
@@ -399,17 +377,13 @@ export function PosReceiving() {
                   </option>
                 ))}
               </select>
-              <button type="button" onClick={exportRows} className={posGhostBtn} disabled={!listReady}>
+              <button type="button" onClick={exportRows} className={posGhostBtn}>
                 匯出倉存
               </button>
             </div>
             <p className="text-[13px] text-[#706c68]">
-              {listReady
-                ? needsFullList
-                  ? `找到 ${rows.length} 件`
-                  : `顯示 ${products.length} / ${total}`
-                : "請先選擇類型、系列編號、稀有度，或搜尋商品。庫存狀態要配合上面的篩選，不會單獨列出全部貨品。"}
-              {listReady && !complete && needsFullList ? "（結果太多，請再縮小系列或關鍵字）" : ""}
+              {needsFullList ? `找到 ${rows.length} 件` : `顯示 ${products.length} / ${total}`}
+              {!complete && needsFullList ? "（結果太多，請再縮小系列或關鍵字）" : ""}
             </p>
             {searching && (
               <CatalogHitStrip cards={catalogCards} total={catalogTotal} hint="只供對名。入貨要揀已上架的 SKU 或條碼。" />
@@ -426,8 +400,7 @@ export function PosReceiving() {
                   </tr>
                 </thead>
                 <tbody>
-                  {listReady &&
-                    rows.map(({ product, item }) => {
+                  {rows.map(({ product, item }) => {
                     const active = item.id === selectedVariantId;
                     const seriesLabel = product.setCode ? labelFor("SET_CODE", product.setCode) : "";
                     return (
@@ -449,19 +422,17 @@ export function PosReceiving() {
                       </tr>
                     );
                   })}
-                  {(!listReady || rows.length === 0) && (
+                  {rows.length === 0 && (
                     <tr>
                       <td colSpan={5} className="px-4 py-10 text-center text-[#706c68]">
-                        {!listReady
-                          ? "尚未篩選。選好條件後才會列出貨品。"
-                          : "沒有符合條件的貨品"}
+                        沒有符合條件的貨品
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
             </div>
-            {listReady && !needsFullList && !complete && (
+            {!needsFullList && !complete && (
               <button type="button" onClick={() => setPage((current) => current + 1)} className={posGhostBtn}>
                 載入更多
               </button>
@@ -470,14 +441,27 @@ export function PosReceiving() {
 
           <aside className="flex flex-col gap-4">
             <div id="stock-inbound" data-open={inboundOpen ? "true" : "false"} className="flex flex-col gap-3 rounded-[20px] bg-[#e8dfff] p-5 text-[#171514]">
-              <div>
-                <p className="text-[20px] font-bold">收貨明細</p>
-                <p className="mt-1 text-[15px] font-bold">{selected ? selected.name : "揀一件商品"}</p>
-                <p className="text-[13px] text-[#706c68]">
-                  {variant
-                    ? `目前庫存 ${variant.stock} · 最近更新今天`
-                    : "從左邊表格揀已上架貨品，再填數量同成本。已有售價的貨品不會因這次成本而改價。"}
-                </p>
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[20px] font-bold">收貨明細</p>
+                  <p className="mt-1 text-[15px] font-bold">{selected ? selected.name : "揀一件商品"}</p>
+                  <p className="text-[13px] text-[#706c68]">
+                    {variant
+                      ? `目前庫存 ${variant.stock} · 最近更新今天`
+                      : "從左邊表格揀已上架貨品，再填數量同成本。已有售價的貨品不會因這次成本而改價。"}
+                  </p>
+                </div>
+                {selected?.images[0] ? (
+                  <span className="relative block h-[72px] w-[52px] shrink-0 overflow-hidden rounded-[10px] bg-white/70">
+                    <SafeProductImage
+                      src={selected.images[0].url}
+                      alt={selected.name}
+                      fill
+                      className="object-contain p-0.5 whitespace-nowrap text-[10px]"
+                      sizes="52px"
+                    />
+                  </span>
+                ) : null}
               </div>
               {selected && variant ? (
                 <>
