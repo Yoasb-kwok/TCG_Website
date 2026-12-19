@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { BarcodeScanButton } from "@/components/barcode-scan-button";
 import { CatalogHitStrip } from "@/components/catalog/catalog-hit-strip";
 import { SafeProductImage } from "@/components/catalog/safe-product-image";
@@ -21,6 +22,8 @@ import { PRODUCT_TYPES } from "@/lib/constants";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
 import { inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
 import { formatPrice } from "@/lib/format";
+import type { LotView } from "@/lib/inventory/store";
+import { formatLotCost, lotDetail, lotReceivedDate, sortLotsNewestFirst } from "@/lib/pos-lot-view";
 import type { Receipt } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductSort, ProductWithVariants } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -36,6 +39,11 @@ const STOCK_FILTERS = [
 ] as const;
 
 type StockFilter = (typeof STOCK_FILTERS)[number]["value"];
+
+type LotState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; lots: LotView[]; untracked: number };
 
 function stockTags(stock: number, price: number, foil: boolean) {
   const tags: { label: string; className: string }[] = [];
@@ -91,6 +99,8 @@ export function PosReceiving() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [inboundOpen, setInboundOpen] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [lotsByVariant, setLotsByVariant] = useState<Record<string, LotState>>({});
   const quantityRef = useRef<HTMLInputElement>(null);
 
   const searching = query.trim().length > 0;
@@ -102,6 +112,53 @@ export function PosReceiving() {
     if (patch.setCode !== undefined) setSetCode(patch.setCode);
     if (patch.rarityTier !== undefined) setRarityTier(patch.rarityTier);
     setPage(1);
+  };
+
+  const loadLots = async (variantId: string) => {
+    setLotsByVariant((current) => ({ ...current, [variantId]: { status: "loading" } }));
+    try {
+      const res = await fetch(`/api/pos/inventory/lots?variantId=${encodeURIComponent(variantId)}&includeEmpty=1`);
+      const data = (await res.json().catch(() => ({}))) as {
+        lots?: LotView[];
+        untracked?: number;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "未能讀取批次");
+      setLotsByVariant((current) => ({
+        ...current,
+        [variantId]: { status: "ready", lots: sortLotsNewestFirst(data.lots ?? []), untracked: data.untracked ?? 0 },
+      }));
+    } catch (failure) {
+      setLotsByVariant((current) => ({
+        ...current,
+        [variantId]: {
+          status: "error",
+          message: failure instanceof Error && failure.message ? failure.message : "未能讀取批次",
+        },
+      }));
+    }
+  };
+
+  const toggleLots = (variantId: string) => {
+    const opening = !expanded.has(variantId);
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (opening) next.add(variantId);
+      else next.delete(variantId);
+      return next;
+    });
+    const cached = lotsByVariant[variantId];
+    if (opening && (!cached || cached.status === "error")) void loadLots(variantId);
+  };
+
+  /** 入庫或撤銷後，展開中的即時重讀，收起的清走快取，下次展開再讀。 */
+  const refreshLots = (variantIds: string[]) => {
+    setLotsByVariant((current) => {
+      const next = { ...current };
+      for (const id of variantIds) delete next[id];
+      return next;
+    });
+    for (const id of variantIds) if (expanded.has(id)) void loadLots(id);
   };
 
   const loadReceipts = async () => {
@@ -224,6 +281,7 @@ export function PosReceiving() {
       setUpdatePrice(false);
       setPage(1);
       setRefreshKey((current) => current + 1);
+      refreshLots([variant.id]);
       await loadReceipts();
     } catch {
       setError("未能入貨，請再試一次");
@@ -235,8 +293,10 @@ export function PosReceiving() {
   const undo = async (id: string) => {
     if (!window.confirm("撤銷這筆進貨？庫存會扣回，進貨成本也不再計入損益。")) return;
     await fetch(`/api/pos/receipts?id=${id}`, { method: "DELETE" });
+    const undone = receipts.find((receipt) => receipt.id === id);
     setPage(1);
     setRefreshKey((current) => current + 1);
+    if (undone) refreshLots([undone.variantId]);
     await loadReceipts();
   };
 
@@ -397,34 +457,66 @@ export function PosReceiving() {
                     <th className="px-4 py-3 font-bold">售價</th>
                     <th className="px-4 py-3 font-bold">庫存</th>
                     <th className="px-4 py-3 font-bold">狀態</th>
+                    <th className="w-12 px-2 py-3">
+                      <span className="sr-only">批次</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(({ product, item }) => {
                     const active = item.id === selectedVariantId;
                     const seriesLabel = product.setCode ? labelFor("SET_CODE", product.setCode) : "";
+                    const open = expanded.has(item.id);
+                    const lotState = lotsByVariant[item.id];
                     return (
-                      <tr
-                        key={item.id}
-                        className={cn("cursor-pointer border-t border-[#ded6cb]", active ? "bg-[#e8dfff]" : "hover:bg-[#faf8f3]")}
-                        onClick={() => choose(product, item.id)}
-                      >
-                        <td className="px-4 py-3 font-bold text-[#171514]">
-                          {product.name}
-                          {product.variants.length > 1 ? ` · ${item.condition}` : ""}
-                        </td>
-                        <td className="px-4 py-3 text-[#706c68]">
-                          {[seriesLabel, posKindLabel(product.type, product.type)].filter(Boolean).join(" · ")}
-                        </td>
-                        <td className="px-4 py-3 font-bold">{item.price > 0 ? formatPrice(item.price) : "未定價"}</td>
-                        <td className="px-4 py-3">{item.stock}</td>
-                        <td className="px-4 py-3">{stockStatus(item.stock, item.price)}</td>
-                      </tr>
+                      <Fragment key={item.id}>
+                        <tr
+                          className={cn("cursor-pointer border-t border-[#ded6cb]", active ? "bg-[#e8dfff]" : "hover:bg-[#faf8f3]")}
+                          onClick={() => choose(product, item.id)}
+                        >
+                          <td className="px-4 py-3 font-bold text-[#171514]">
+                            {product.name}
+                            {product.variants.length > 1 ? ` · ${item.condition}` : ""}
+                          </td>
+                          <td className="px-4 py-3 text-[#706c68]">
+                            {[seriesLabel, posKindLabel(product.type, product.type)].filter(Boolean).join(" · ")}
+                          </td>
+                          <td className="px-4 py-3 font-bold">{item.price > 0 ? formatPrice(item.price) : "未定價"}</td>
+                          <td className="px-4 py-3">{item.stock}</td>
+                          <td className="px-4 py-3">{stockStatus(item.stock, item.price)}</td>
+                          <td className="px-2 py-3 text-right">
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              aria-controls={`lots-${item.id}`}
+                              aria-label={open ? `收起 ${product.name} 批次` : `查看 ${product.name} 批次`}
+                              title={open ? "收起批次" : "查看批次"}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                toggleLots(item.id);
+                              }}
+                              className="inline-flex size-8 items-center justify-center rounded-full text-[#706c68] hover:bg-[#ece6dc] hover:text-[#171514] focus-visible:outline-2 focus-visible:outline-[#171514]"
+                            >
+                              <ChevronLeft
+                                aria-hidden
+                                className={cn("size-4 transition-transform duration-200", open && "-rotate-90")}
+                              />
+                            </button>
+                          </td>
+                        </tr>
+                        {open && (
+                          <tr id={`lots-${item.id}`} className={active ? "bg-[#f3eeff]" : "bg-[#faf8f3]"}>
+                            <td colSpan={6} className="px-4 pb-4 pt-1">
+                              <LotPanel state={lotState} onRetry={() => void loadLots(item.id)} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-[#706c68]">
+                      <td colSpan={6} className="px-4 py-10 text-center text-[#706c68]">
                         沒有符合條件的貨品
                       </td>
                     </tr>
@@ -596,5 +688,59 @@ export function PosReceiving() {
         </div>
       </div>
     </PosShell>
+  );
+}
+
+function LotPanel({ state, onRetry }: { state: LotState | undefined; onRetry: () => void }) {
+  if (!state || state.status === "loading") {
+    return <p className="py-2 text-[13px] text-[#706c68]" role="status">讀取批次中…</p>;
+  }
+  if (state.status === "error") {
+    return (
+      <div className="flex items-center gap-3 py-2 text-[13px]" role="alert">
+        <span className="font-bold text-[#9a3412]">{state.message}</span>
+        <button type="button" onClick={onRetry} className="font-bold text-[#171514] underline">
+          再試一次
+        </button>
+      </div>
+    );
+  }
+  if (state.lots.length === 0) {
+    return (
+      <p className="py-2 text-[13px] text-[#706c68]">
+        暫無入庫批次紀錄{state.untracked > 0 ? `（有 ${state.untracked} 件庫存未分配批次）` : ""}
+      </p>
+    );
+  }
+  return (
+    <div className="overflow-hidden rounded-[12px] border border-[#ded6cb] bg-white">
+      <table className="w-full text-left text-[13px]">
+        <thead className="text-[12px] text-[#706c68]">
+          <tr>
+            <th className="px-3 py-2 font-bold">批次</th>
+            <th className="px-3 py-2 font-bold">成本</th>
+            <th className="px-3 py-2 font-bold">剩餘貨量</th>
+          </tr>
+        </thead>
+        <tbody>
+          {state.lots.map((lot) => (
+            <tr key={lot.id} className={cn("border-t border-[#ede7dd]", lot.remaining <= 0 && "text-[#9b958f]")}>
+              <td className="px-3 py-2">
+                <span className="font-bold tabular-nums">{lotReceivedDate(lot.receivedAt)}</span>
+                <span className="ml-2 text-[#706c68]">{lotDetail(lot)}</span>
+              </td>
+              <td className="px-3 py-2 font-bold tabular-nums">{formatLotCost(lot.unitCost)}</td>
+              <td className="px-3 py-2 tabular-nums">
+                <span className="font-bold">{lot.remaining}</span>
+                <span className="text-[#706c68]"> / {lot.quantity}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {state.untracked > 0 ? (
+        <p className="border-t border-[#ede7dd] px-3 py-2 text-[12px] text-[#706c68]">另有 {state.untracked} 件庫存未分配批次</p>
+      ) : null}
+    </div>
   );
 }
