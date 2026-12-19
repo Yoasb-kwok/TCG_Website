@@ -33,6 +33,15 @@ describe("pos tabs", () => {
     assert.equal(stock?.label, "倉存");
     assert.equal(stock?.href, "/pos/receiving");
   });
+
+  it("puts 商品名單 before 倉存 so the bar follows the stock workflow", () => {
+    assert.deepEqual(
+      POS_TABS.map((tab) => tab.label),
+      ["收銀", "商品名單", "倉存", "收卡", "損益表", "交易紀錄", "訂貨"],
+    );
+    const products = POS_TABS.find((tab) => tab.id === "products");
+    assert.equal(products?.href, "/pos/products");
+  });
 });
 
 describe("storefront nav parity", () => {
