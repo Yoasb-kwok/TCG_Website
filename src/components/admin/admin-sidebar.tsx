@@ -6,7 +6,6 @@ import { signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Library,
-  Package,
   Tags,
   Trophy,
   FilePenLine,
@@ -19,7 +18,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SITE_BRAND } from "@/lib/constants";
-import { CASHIER_SIDEBAR_LINKS, MERCHANT_SIDEBAR_LINKS } from "@/lib/staff-nav";
+import { MERCHANT_SIDEBAR_LINKS } from "@/lib/staff-nav";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<(typeof MERCHANT_SIDEBAR_LINKS)[number]["href"], LucideIcon> = {
@@ -68,40 +67,17 @@ export function AdminSidebar() {
             </Link>
           );
         })}
-        <div className="mt-2 space-y-0.5">
-          <Link
-            href="/pos"
-            className={cn(
-              "block rounded-md border px-3 py-2 text-center text-sm font-medium transition",
-              onPos
-                ? "border-pink-500 bg-pink-500 text-white"
-                : "border-border text-muted-foreground hover:border-pink-400 hover:text-foreground",
-            )}
-          >
-            收銀帳務
-          </Link>
-          <ul aria-label="收銀帳務" className="space-y-0.5 border-l border-border pl-2">
-            {CASHIER_SIDEBAR_LINKS.map((link) => {
-              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition",
-                      active
-                        ? "bg-muted text-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <Package className="h-4 w-4" />
-                    {link.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <Link
+          href="/pos"
+          className={cn(
+            "mt-2 block rounded-md border px-3 py-2 text-center text-sm font-medium transition",
+            onPos
+              ? "border-pink-500 bg-pink-500 text-white"
+              : "border-border text-muted-foreground hover:border-pink-400 hover:text-foreground",
+          )}
+        >
+          收銀帳務
+        </Link>
       </nav>
 
       <div className="space-y-1 border-t border-border p-3">

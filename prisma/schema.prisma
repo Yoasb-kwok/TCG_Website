@@ -821,7 +821,7 @@ model CatalogChangelog {
   @@index([setCode])
 }
 
-/** 店員發布的社群看板。訪客只能看，不能自行貼文或留言。 */
+/** 店員發布的活動消息（舊稱社群看板）。訪客只能看，不能自行貼文或留言。 */
 model CommunityPost {
   id        String           @id @default(uuid())
   caption   String           @default("")

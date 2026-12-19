@@ -1,19 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { NAV_ITEMS } from "./constants";
-import { CASHIER_SIDEBAR_LINKS, MERCHANT_SIDEBAR_LINKS, POS_TABS, STAFF_NAV_EXCLUDED } from "./staff-nav";
+import { MERCHANT_SIDEBAR_LINKS, POS_TABS, STAFF_NAV_EXCLUDED } from "./staff-nav";
 
 describe("merchant sidebar", () => {
-  it("nests 商品名單 under 收銀帳務 and leaves 倉存 off the overview list", () => {
+  it("leaves 商品名單 and 倉存 to the cashier tabs, off the overview list", () => {
     const labels = MERCHANT_SIDEBAR_LINKS.map((link) => link.label) as string[];
     assert.equal(labels.includes("倉存"), false);
     assert.equal(labels.includes("商品名單"), false);
     assert.equal(labels[0], "總覽");
-    assert.deepEqual(
-      CASHIER_SIDEBAR_LINKS.map((link) => link.label),
-      ["商品名單"],
-    );
-    assert.equal(CASHIER_SIDEBAR_LINKS[0]?.href, "/admin/products");
+    assert.equal(MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/products"), false);
     assert.equal(
       MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/preorders" && link.label === "預購及轉帳"),
       true,
@@ -23,6 +19,11 @@ describe("merchant sidebar", () => {
       MERCHANT_SIDEBAR_LINKS.some((link) => (link.href as string) === "/admin/data"),
       false,
     );
+    assert.equal(
+      MERCHANT_SIDEBAR_LINKS.some((link) => link.href === "/admin/community" && link.label === "活動消息"),
+      true,
+    );
+    assert.equal(labels.includes("社群看板"), false);
     for (const banned of STAFF_NAV_EXCLUDED) {
       assert.equal(labels.includes(banned), false, banned);
     }

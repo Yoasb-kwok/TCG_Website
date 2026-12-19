@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { EVENT_NEWS_PHOTO_ALT, EVENT_NEWS_PHOTO_MAX } from "@/lib/event-news";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 
 export const COMMUNITY_CAPTION_MAX = 2000;
-export const COMMUNITY_PHOTO_MAX = 8;
+export const COMMUNITY_PHOTO_MAX = EVENT_NEWS_PHOTO_MAX;
 
 export interface CommunityPhotoView {
   id: string;
@@ -48,7 +49,7 @@ export function parseCommunityDraft(input: {
     return { ok: false, error: "請至少上傳一張照片" };
   }
   if (input.photoUrls.length > COMMUNITY_PHOTO_MAX) {
-    return { ok: false, error: "一次最多 8 張照片" };
+    return { ok: false, error: `每則最多 ${COMMUNITY_PHOTO_MAX} 張照片` };
   }
   const photoUrls: string[] = [];
   for (const value of input.photoUrls) {
@@ -76,10 +77,19 @@ function toView(row: {
   };
 }
 
+function photoRows(draft: { caption: string; photoUrls: string[] }) {
+  return draft.photoUrls.map((url, index) => ({
+    id: randomUUID(),
+    url,
+    alt: draft.caption ? draft.caption.slice(0, 80) : EVENT_NEWS_PHOTO_ALT,
+    sortOrder: index,
+  }));
+}
+
 const migrationRequired = {
   ok: false as const,
   status: 503,
-  error: "社群看板資料表未就緒。Migration 已附在程式裡，但尚未套用到資料庫。",
+  error: "活動消息資料表未就緒。Migration 已附在程式裡，但尚未套用到資料庫。",
 };
 
 export async function listPublicCommunityPosts(): Promise<CommunityPostView[]> {
@@ -133,12 +143,7 @@ export async function createCommunityPost(input: {
         caption: draft.caption,
         published: true,
         photos: {
-          create: draft.photoUrls.map((url, index) => ({
-            id: randomUUID(),
-            url,
-            alt: draft.caption ? draft.caption.slice(0, 80) : "社群照片",
-            sortOrder: index,
-          })),
+          create: photoRows(draft),
         },
       },
       include: { photos: { orderBy: { sortOrder: "asc" } } },
@@ -150,16 +155,46 @@ export async function createCommunityPost(input: {
   }
 }
 
+/** Replaces the caption and the whole photo list, so the order shown in admin is the public order. */
+export async function updateCommunityPost(
+  id: string,
+  input: { caption?: unknown; photoUrls?: unknown },
+): Promise<{ ok: true; post: CommunityPostView } | { ok: false; status: number; error: string }> {
+  if (!id.trim()) return { ok: false, status: 400, error: "找不到這則消息" };
+  const draft = parseCommunityDraft(input);
+  if (!draft.ok) return { ok: false, status: 400, error: draft.error };
+  if (!isDatabaseConfigured()) {
+    return { ok: false, status: 503, error: "請先設定 DATABASE_URL" };
+  }
+  try {
+    const prisma = getPrisma();
+    const existing = await prisma.communityPost.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return { ok: false, status: 404, error: "找不到這則消息" };
+    const [, updated] = await prisma.$transaction([
+      prisma.communityPhoto.deleteMany({ where: { postId: id } }),
+      prisma.communityPost.update({
+        where: { id },
+        data: { caption: draft.caption, photos: { create: photoRows(draft) } },
+        include: { photos: { orderBy: { sortOrder: "asc" } } },
+      }),
+    ]);
+    return { ok: true, post: toView(updated) };
+  } catch (error) {
+    if (isMissingCommunityTable(error)) return migrationRequired;
+    throw error;
+  }
+}
+
 export async function deleteCommunityPost(
   id: string,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  if (!id.trim()) return { ok: false, status: 400, error: "找不到這則貼文" };
+  if (!id.trim()) return { ok: false, status: 400, error: "找不到這則消息" };
   if (!isDatabaseConfigured()) {
     return { ok: false, status: 503, error: "請先設定 DATABASE_URL" };
   }
   try {
     const existing = await getPrisma().communityPost.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) return { ok: false, status: 404, error: "找不到這則貼文" };
+    if (!existing) return { ok: false, status: 404, error: "找不到這則消息" };
     await getPrisma().communityPost.delete({ where: { id } });
     return { ok: true };
   } catch (error) {

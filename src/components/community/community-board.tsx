@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SafeProductImage } from "@/components/catalog/safe-product-image";
 import type { CommunityPostView } from "@/lib/community-board";
+import { EVENT_NEWS_PHOTO_ALT } from "@/lib/event-news";
 
 function when(value: string): string {
   const date = new Date(value);
@@ -30,19 +31,19 @@ export function CommunityBoard({ posts }: { posts: CommunityPostView[] }) {
         {posts.map((post) => {
           const cover = post.photos[0];
           return (
-            <li key={post.id}>
+            <li key={post.id} className="h-full">
               <button
                 type="button"
-                className="flex w-full flex-col overflow-hidden rounded-[16px] border border-[rgba(111,89,199,0.4)] bg-white text-left shadow-trtcg-card"
+                className="flex h-full w-full flex-col overflow-hidden rounded-[16px] border border-[rgba(111,89,199,0.4)] bg-white text-left shadow-trtcg-card transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-trtcg-gold"
                 onClick={() => {
                   setOpenId(post.id);
                   setPhotoIndex(0);
                 }}
               >
-                <span className="relative block aspect-square bg-trtcg-surface">
+                <span className="relative block aspect-[4/3] bg-trtcg-surface">
                   <SafeProductImage
                     src={cover?.url}
-                    alt={cover?.alt || "社群照片"}
+                    alt={cover?.alt || EVENT_NEWS_PHOTO_ALT}
                     fill
                     sizes="(max-width: 640px) 50vw, 320px"
                     className="object-cover"
@@ -54,10 +55,12 @@ export function CommunityBoard({ posts }: { posts: CommunityPostView[] }) {
                   ) : null}
                 </span>
                 <span className="flex flex-col gap-1 p-3">
-                  <span className="line-clamp-2 text-[14px] leading-[1.5] text-trtcg-ink">
-                    {post.caption || "（沒有說明）"}
-                  </span>
-                  <span className="text-[12px] text-trtcg-muted">{when(post.createdAt)}</span>
+                  <time dateTime={post.createdAt} className="text-[12px] text-trtcg-muted">
+                    {when(post.createdAt)}
+                  </time>
+                  {post.caption ? (
+                    <span className="line-clamp-3 text-[14px] leading-[1.5] text-trtcg-ink">{post.caption}</span>
+                  ) : null}
                 </span>
               </button>
             </li>
@@ -80,24 +83,24 @@ export function CommunityBoard({ posts }: { posts: CommunityPostView[] }) {
             <div className="relative min-h-[280px] flex-1 bg-trtcg-surface">
               <SafeProductImage
                 src={open.photos[photoIndex]?.url}
-                alt={open.photos[photoIndex]?.alt || "社群照片"}
+                alt={open.photos[photoIndex]?.alt || EVENT_NEWS_PHOTO_ALT}
                 fill
                 sizes="(max-width: 640px) 100vw, 520px"
                 className="object-contain"
               />
             </div>
-            <div className="flex w-full flex-col gap-4 p-5 sm:w-[320px]">
+            <div className="flex w-full flex-col gap-4 overflow-y-auto p-5 sm:w-[320px]">
               <div className="flex items-start justify-between gap-3">
-                <p id="community-post-title" className="text-[13px] text-trtcg-muted">
+                <time id="community-post-title" dateTime={open.createdAt} className="text-[13px] text-trtcg-muted">
                   {when(open.createdAt)}
-                </p>
+                </time>
                 <button type="button" className="text-[14px] font-medium" onClick={() => setOpenId(null)}>
                   關閉
                 </button>
               </div>
-              <p className="whitespace-pre-line text-[16px] leading-[1.65]">
-                {open.caption || "（沒有說明）"}
-              </p>
+              {open.caption ? (
+                <p className="whitespace-pre-line text-[16px] leading-[1.65]">{open.caption}</p>
+              ) : null}
               {open.photos.length > 1 ? (
                 <div className="flex gap-2 overflow-x-auto">
                   {open.photos.map((photo, index) => (
