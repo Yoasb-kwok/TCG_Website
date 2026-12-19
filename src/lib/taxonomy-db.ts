@@ -11,6 +11,12 @@ import {
   supplementTaxonomyGroups,
   type TaxonomySupplements,
 } from "@/lib/taxonomy-fallback";
+import {
+  deleteTaxonomyRow,
+  isFallbackTaxonomyId,
+  TAXONOMY_NOT_FOUND_MESSAGE,
+  TaxonomyError,
+} from "@/lib/taxonomy-mutations";
 import type { TaxonomyKind, TaxonomyOptionDto } from "@/lib/taxonomy-types";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
@@ -21,8 +27,9 @@ function taxonomy(prisma: PrismaClient) {
     prisma as PrismaClient & { taxonomyOption?: PrismaClient["taxonomyOption"] }
   ).taxonomyOption;
   if (!delegate) {
-    throw new Error(
+    throw new TaxonomyError(
       "Prisma 尚未包含 TaxonomyOption 模型。請執行 npm run db:generate 後重啟 npm run dev。",
+      500,
     );
   }
   return delegate;
@@ -339,6 +346,16 @@ export async function createTaxonomyOption(input: {
   cardSuffix?: string | null;
 }) {
   const prisma = getPrisma();
+  // The unique index treats NULL parentValue as distinct, so duplicates must be checked here.
+  const duplicate = await taxonomy(prisma).findFirst({
+    where: {
+      kind: input.kind,
+      parentValue: input.parentValue?.trim() || null,
+      value: input.value.trim(),
+    },
+    select: { id: true },
+  });
+  if (duplicate) throw new TaxonomyError("已有相同代碼的標籤", 409);
   const max = await taxonomy(prisma).aggregate({
     where: { kind: input.kind, parentValue: input.parentValue ?? null },
     _max: { sortIndex: true },
@@ -373,6 +390,7 @@ export async function updateTaxonomyOption(
 ) {
   const prisma = getPrisma();
   const existing = await taxonomy(prisma).findUnique({ where: { id } });
+  if (!existing) throw new TaxonomyError(TAXONOMY_NOT_FOUND_MESSAGE, 404);
   const row = await taxonomy(prisma).update({
     where: { id },
     data: {
@@ -415,20 +433,22 @@ export async function materializeTaxonomyOption(
   }>,
 ) {
   const parsed = parseFallbackTaxonomyId(id);
-  if (!parsed) throw new Error("找不到標籤");
+  if (!parsed) throw new TaxonomyError(TAXONOMY_NOT_FOUND_MESSAGE, 404);
 
   const prisma = getPrisma();
   const tx = taxonomy(prisma);
   const value = (data.value ?? parsed.value).trim();
   const parentValue =
     data.parentValue !== undefined ? data.parentValue?.trim() || null : parsed.parentValue;
-  const existing = await tx.findFirst({
-    where: {
-      kind: parsed.kind,
-      parentValue,
-      value: { equals: value, mode: "insensitive" },
-    },
-  });
+  const existing =
+    (await tx.findFirst({ where: { kind: parsed.kind, parentValue, value } })) ??
+    (await tx.findFirst({
+      where: {
+        kind: parsed.kind,
+        parentValue,
+        value: { equals: value, mode: "insensitive" },
+      },
+    }));
   if (existing) {
     return updateTaxonomyOption(existing.id, { active: data.active });
   }
@@ -496,11 +516,11 @@ export async function syncCardNumbersToSuffix(setCode: string, newSuffix: string
 export async function saveSetCardSuffix(setCode: string, suffix: string) {
   const prisma = getPrisma();
   const clean = suffix.replace(/^\//, "").trim();
-  if (!clean) throw new Error("請填寫固定編號");
+  if (!clean) throw new TaxonomyError("請填寫固定編號", 400);
   const setRow = await taxonomy(prisma).findFirst({
     where: { kind: "SET_CODE", value: setCode.trim() },
   });
-  if (!setRow) throw new Error("找不到系列");
+  if (!setRow) throw new TaxonomyError("找不到系列", 404);
 
   const row = await taxonomy(prisma).update({
     where: { id: setRow.id },
@@ -523,17 +543,17 @@ export async function batchGenerateCardNumbers(input: {
 }) {
   const setCode = input.setCode.trim();
   const suffix = input.suffix.replace(/^\//, "").trim();
-  if (!setCode) throw new Error("請選擇系列");
-  if (!suffix) throw new Error("請填寫固定編號（/ 後面的數字）");
+  if (!setCode) throw new TaxonomyError("請選擇系列", 400);
+  if (!suffix) throw new TaxonomyError("請填寫固定編號（/ 後面的數字）", 400);
   const min = Math.floor(input.min);
   const max = Math.floor(input.max);
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
-    throw new Error("請填寫有效的最小與最大編號");
+    throw new TaxonomyError("請填寫有效的最小與最大編號", 400);
   }
-  if (min < 0 || max < 0) throw new Error("編號不可為負數");
-  if (min > max) throw new Error("最小編號不可大於最大編號");
+  if (min < 0 || max < 0) throw new TaxonomyError("編號不可為負數", 400);
+  if (min > max) throw new TaxonomyError("最小編號不可大於最大編號", 400);
   const count = max - min + 1;
-  if (count > 500) throw new Error("一次最多產生 500 筆卡號");
+  if (count > 500) throw new TaxonomyError("一次最多產生 500 筆卡號", 400);
 
   const prisma = getPrisma();
   await saveSetCardSuffix(setCode, suffix);
@@ -580,9 +600,8 @@ export async function batchGenerateCardNumbers(input: {
   };
 }
 
-export async function deleteTaxonomyOption(id: string) {
-  const prisma = getPrisma();
-  await taxonomy(prisma).delete({ where: { id } });
+export async function deleteTaxonomyOption(id: string, expectedKind?: TaxonomyKind) {
+  await deleteTaxonomyRow(taxonomy(getPrisma()), id, expectedKind);
 }
 
 export async function reorderTaxonomyOptions(
@@ -592,10 +611,31 @@ export async function reorderTaxonomyOptions(
 ) {
   const prisma = getPrisma();
   const tx = taxonomy(prisma);
+
+  const fallbackRows = orderedIds.some(isFallbackTaxonomyId)
+    ? new Map((await listTaxonomyGrouped(false))[kind].map((row) => [row.id, row]))
+    : new Map<string, TaxonomyOptionDto>();
+
+  const resolved: string[] = [];
+  for (const id of orderedIds) {
+    if (!isFallbackTaxonomyId(id)) {
+      resolved.push(id);
+      continue;
+    }
+    const parsed = parseFallbackTaxonomyId(id);
+    if (!parsed || parsed.kind !== kind) continue;
+    const source = fallbackRows.get(id);
+    const row = await materializeTaxonomyOption(id, {
+      label: source?.label,
+      sortIndex: resolved.length,
+    });
+    resolved.push(row.id);
+  }
+
   await prisma.$transaction(
-    orderedIds.map((id, sortIndex) =>
-      tx.update({
-        where: { id },
+    resolved.map((id, sortIndex) =>
+      tx.updateMany({
+        where: { id, kind },
         data: { sortIndex },
       }),
     ),

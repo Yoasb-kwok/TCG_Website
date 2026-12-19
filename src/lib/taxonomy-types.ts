@@ -90,3 +90,16 @@ export const ALL_TAXONOMY_KINDS: TaxonomyKind[] = [
   "SORT",
   "IN_STOCK",
 ];
+
+/**
+ * Tabs shown in 標籤管理. 類型, 語言, 排序 and 有現貨 rows stay in the database,
+ * but the storefront always shows sorting and 有現貨, and languages go under 遊戲.
+ */
+export const ADMIN_TAXONOMY_TABS: TaxonomyKind[] = [
+  "SET_CODE",
+  "RARITY",
+  "CARD_NUMBER",
+  "POKEMON_ATTRIBUTE",
+  "PRODUCT_TYPE",
+  "GAME",
+];

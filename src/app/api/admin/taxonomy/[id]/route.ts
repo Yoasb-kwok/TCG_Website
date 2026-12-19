@@ -5,6 +5,11 @@ import {
   materializeTaxonomyOption,
   updateTaxonomyOption,
 } from "@/lib/taxonomy-db";
+import {
+  isFallbackTaxonomyId,
+  parseTaxonomyKind,
+  taxonomyErrorResponse,
+} from "@/lib/taxonomy-mutations";
 
 export async function PATCH(
   request: NextRequest,
@@ -24,18 +29,18 @@ export async function PATCH(
   };
 
   try {
-    const option = id.startsWith("fallback:")
+    const option = isFallbackTaxonomyId(id)
       ? await materializeTaxonomyOption(id, body)
       : await updateTaxonomyOption(id, body);
     return NextResponse.json({ option });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "更新失敗";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const { status, error } = taxonomyErrorResponse(err, "更新失敗");
+    return NextResponse.json({ error }, { status });
   }
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const authCheck = await requireAdmin();
@@ -44,10 +49,11 @@ export async function DELETE(
   const { id } = await params;
 
   try {
-    await deleteTaxonomyOption(id);
-    return NextResponse.json({ ok: true });
+    const kind = parseTaxonomyKind(request.nextUrl.searchParams.get("kind"));
+    await deleteTaxonomyOption(id, kind);
+    return NextResponse.json({ ok: true, id });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "刪除失敗";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const { status, error } = taxonomyErrorResponse(err, "刪除失敗");
+    return NextResponse.json({ error }, { status });
   }
 }

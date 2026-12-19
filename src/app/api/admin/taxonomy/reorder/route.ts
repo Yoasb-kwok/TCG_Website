@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-server";
 import { reorderTaxonomyOptions } from "@/lib/taxonomy-db";
 import type { TaxonomyKind } from "@/lib/taxonomy-types";
+import { taxonomyErrorResponse } from "@/lib/taxonomy-mutations";
 
 export async function POST(request: NextRequest) {
   const authCheck = await requireAdmin();
@@ -25,7 +26,7 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ options });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "排序失敗";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const { status, error } = taxonomyErrorResponse(err, "排序失敗");
+    return NextResponse.json({ error }, { status });
   }
 }

@@ -7,6 +7,7 @@ import {
 } from "@/lib/taxonomy-db";
 import type { TaxonomyKind } from "@/lib/taxonomy-types";
 import { ALL_TAXONOMY_KINDS } from "@/lib/taxonomy-types";
+import { parseTaxonomyKind, taxonomyErrorResponse } from "@/lib/taxonomy-mutations";
 
 export async function GET(request: NextRequest) {
   const authCheck = await requireAdmin();
@@ -28,8 +29,8 @@ export async function GET(request: NextRequest) {
     );
     return NextResponse.json({ options });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "讀取失敗";
-    return NextResponse.json({ error: message }, { status: 500 });
+    const { status, error } = taxonomyErrorResponse(err, "讀取失敗");
+    return NextResponse.json({ error }, { status });
   }
 }
 
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const option = await createTaxonomyOption({
-      kind: body.kind,
+      kind: parseTaxonomyKind(body.kind) ?? body.kind,
       value: body.value,
       label: body.label,
       parentValue: body.parentValue,
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ option });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "新增失敗";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const { status, error } = taxonomyErrorResponse(err, "新增失敗");
+    return NextResponse.json({ error }, { status });
   }
 }

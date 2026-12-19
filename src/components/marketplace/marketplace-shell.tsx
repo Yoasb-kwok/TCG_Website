@@ -21,13 +21,12 @@ import { SingleGroupList } from "@/components/marketplace/single-group-list";
 import { CatalogViewToggle, CategorySearch } from "@/components/marketplace/catalog-toolbar";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
-import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { catalogGame } from "@/lib/games";
 import { productIsOutOfStock } from "@/lib/phase2/storefront-copy";
 import { groupStorefrontSingles, isSinglesListing } from "@/lib/single-groups";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
 import {
-  visibleStorefrontSortOptions,
+  STOREFRONT_SORT_OPTIONS,
   applyCategoryFilters,
   catalogForRequest,
   categoryFilterKey,
@@ -85,8 +84,7 @@ export function MarketplaceShell({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { grouped } = usePublicTaxonomy();
-  const sortOptions = visibleStorefrontSortOptions(grouped.SORT);
+  const sortOptions = STOREFRONT_SORT_OPTIONS;
   const categoryKey = categoryFilterKey(searchParams);
   const routerQuery = searchParams.toString();
   const [filters, setFilters] = useState<FilterState>(() => filtersFromSearchParams(searchParams));
