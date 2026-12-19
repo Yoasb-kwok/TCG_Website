@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import styles from "@/components/pos/pos-sell.module.css";
 import { BrandMark } from "@/components/layout/brand-mark";
@@ -31,6 +31,14 @@ export function PosShell({
   const { data: session } = useSession();
   const email = demo ? "示範收銀" : (session?.user?.email ?? "admin@trtcg.hk");
   const [brand, setBrand] = useState<SiteBrand>({ name: SITE_BRAND, logoUrl: "" });
+  const tabsRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = tabsRef.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [current]);
 
   useEffect(() => {
     if (demo) return;
@@ -64,7 +72,14 @@ export function PosShell({
             <BrandMark name={brand.name} logoUrl={brand.logoUrl} size="pos" />
           )}
         </div>
-        <nav className={cn("flex flex-wrap items-center gap-2", sell && styles.tabs)} aria-label="收銀">
+        <nav
+          ref={tabsRef}
+          className={cn(
+            "relative flex items-center gap-2 max-md:w-full max-md:overflow-x-auto max-md:[scrollbar-width:none] md:flex-wrap",
+            sell && styles.tabs,
+          )}
+          aria-label="收銀"
+        >
           {POS_TABS.map((item) => {
             const active = current === item.id;
             return (
@@ -73,7 +88,7 @@ export function PosShell({
                 href={demo ? demoPosPath(item.href) : item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex items-center rounded-[12px] px-3.5 py-[9px] text-[15px] text-white",
+                  "inline-flex shrink-0 items-center whitespace-nowrap rounded-[12px] px-3.5 py-[9px] text-[15px] text-white",
                   active ? "bg-[#e84e9e] font-bold" : "font-normal hover:bg-white/10",
                 )}
               >

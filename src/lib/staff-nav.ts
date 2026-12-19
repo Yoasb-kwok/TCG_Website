@@ -1,6 +1,7 @@
 /**
  * Overview sidebar. 倉存 is not its own item here.
- * The stock screen stays on the cashier tabs; 商品名單 sits under 收銀帳務.
+ * The stock screen stays on the cashier tabs; 商品名單 sits under 收銀帳務
+ * and is also a cashier tab, so staff go 商品名單 → 倉存 → 收銀／收卡 in one bar.
  */
 export const MERCHANT_SIDEBAR_LINKS = [
   { href: "/admin", label: "總覽", exact: true },
@@ -19,6 +20,7 @@ export const CASHIER_SIDEBAR_LINKS = [{ href: "/admin/products", label: "商品�
 
 export const POS_TABS = [
   { href: "/pos", label: "收銀", id: "register" },
+  { href: "/pos/products", label: "商品名單", id: "products" },
   { href: "/pos/receiving", label: "倉存", id: "receiving" },
   { href: "/pos/buyback", label: "收卡", id: "buyback" },
   { href: "/pos/pnl", label: "損益表", id: "pnl" },

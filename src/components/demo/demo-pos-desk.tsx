@@ -9,6 +9,10 @@ import { DEMO_ORDERS, DEMO_SHOP, DEMO_WRITE_DISCLAIMER } from "@/lib/demo-shop";
 import { formatDate, formatPrice } from "@/lib/format";
 
 const COPY: Record<DemoPosDeskId, { title: string; body: string }> = {
+  products: {
+    title: "商品名單",
+    body: "以下是示範商品名單。新增或編輯商品會被拒絕，名單不會變。",
+  },
   receiving: {
     title: "倉存",
     body: "以下是示範庫存。進貨按鈕會被拒絕，畫面上的數量不會變。",
@@ -40,6 +44,7 @@ export function DemoPosDesk({ desk }: { desk: DemoPosDeskId }) {
         <p className="mt-1 text-sm text-muted-foreground">{DEMO_SHOP.name}</p>
         <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{copy.body}</p>
         <p className="mt-2 text-sm font-medium text-amber-800 dark:text-amber-200">{DEMO_WRITE_DISCLAIMER}</p>
+        <div className="mt-6">{desk === "products" ? <Products /> : null}</div>
         <div className="mt-6">{desk === "receiving" ? <Receiving /> : null}</div>
         <div className="mt-6">{desk === "buyback" ? <Buyback /> : null}</div>
         <div className="mt-6">{desk === "orders" ? <Orders /> : null}</div>
@@ -47,6 +52,41 @@ export function DemoPosDesk({ desk }: { desk: DemoPosDeskId }) {
         <div className="mt-6">{desk === "scoreboard" ? <Scoreboard /> : null}</div>
       </div>
     </PosShell>
+  );
+}
+
+function Products() {
+  return (
+    <div className="max-w-3xl">
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-border text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 font-medium">商品</th>
+              <th className="px-3 py-2 font-medium">系列</th>
+              <th className="px-3 py-2 font-medium">SKU</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DEMO_PRODUCTS.flatMap((product) =>
+              product.variants.map((variant) => (
+                <tr key={variant.id} className="border-b border-border last:border-0">
+                  <td className="px-3 py-2">
+                    {product.name}
+                    <span className="ml-2 text-xs text-muted-foreground">{variant.condition}</span>
+                  </td>
+                  <td className="px-3 py-2 text-muted-foreground">{product.cardSet}</td>
+                  <td className="px-3 py-2 font-mono text-xs">{variant.sku}</td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-4">
+        <DemoWriteButton label="新增商品" payload={{ action: "create-product" }} />
+      </div>
+    </div>
   );
 }
 
