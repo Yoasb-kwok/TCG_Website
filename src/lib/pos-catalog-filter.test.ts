@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  inventoryListReady,
   inventoryNeedsFullList,
   labelStockedChoices,
   posShelfNeedsFullList,
@@ -81,13 +80,10 @@ describe("stocked POS choices", () => {
 });
 
 describe("inventory list", () => {
-  it("does not open the catalog until a narrowing filter is set", () => {
-    const idle = { search: "", type: "", setCode: "", rarityTier: "" };
-    assert.equal(inventoryListReady(idle), false);
-    assert.equal(inventoryNeedsFullList({ ...idle, stock: "out" }), false);
-    assert.equal(inventoryListReady({ ...idle, setCode: "SV8" }), true);
-    assert.equal(inventoryNeedsFullList({ ...idle, setCode: "SV8", stock: "all" }), false);
-    assert.equal(inventoryNeedsFullList({ ...idle, setCode: "SV8", stock: "out" }), true);
-    assert.equal(inventoryNeedsFullList({ ...idle, search: "083", stock: "all" }), true);
+  it("pages the whole catalog with no filter, and loads every row for search or stock status", () => {
+    assert.equal(inventoryNeedsFullList({ search: "", stock: "all" }), false);
+    assert.equal(inventoryNeedsFullList({ search: "  ", stock: "all" }), false);
+    assert.equal(inventoryNeedsFullList({ search: "", stock: "out" }), true);
+    assert.equal(inventoryNeedsFullList({ search: "083", stock: "all" }), true);
   });
 });
