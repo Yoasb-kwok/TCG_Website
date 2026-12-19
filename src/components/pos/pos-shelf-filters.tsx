@@ -72,7 +72,8 @@ export function PosShelfFilters({
   kind: string;
   setCode: string;
   rarityTier: string;
-  onKind: (value: string) => void;
+  /** Omit to lock the shelf to `kind` and hide the type chips. */
+  onKind?: (value: string) => void;
   onSetCode: (value: string) => void;
   onRarityTier: (value: string) => void;
 }) {
@@ -80,18 +81,20 @@ export function PosShelfFilters({
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {KINDS.map((item) => (
-          <button
-            key={item.value || "all"}
-            type="button"
-            onClick={() => onKind(item.value)}
-            className={cn(styles.chip, posChip(kind === item.value), kind === item.value && styles.on)}
-          >
-            {posKindLabel(item.value, item.label)}
-          </button>
-        ))}
-      </div>
+      {onKind && (
+        <div className="flex flex-wrap gap-2">
+          {KINDS.map((item) => (
+            <button
+              key={item.value || "all"}
+              type="button"
+              onClick={() => onKind(item.value)}
+              className={cn(styles.chip, posChip(kind === item.value), kind === item.value && styles.on)}
+            >
+              {posKindLabel(item.value, item.label)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <select
           aria-label="系列編號"

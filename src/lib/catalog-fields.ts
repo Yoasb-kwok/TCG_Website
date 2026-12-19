@@ -1,3 +1,4 @@
+import { CLEARED_CATALOG_BUYBACK, productTypeSupportsBuyback } from "@/lib/buyback-catalog";
 import { taxonomyFromCard } from "@/lib/card-taxonomy";
 import { getSortIndexFromMap } from "@/lib/taxonomy-db";
 
@@ -71,7 +72,7 @@ export function accessoryTypeSetFromBody(body: object): { type?: unknown; setCod
   return patch;
 }
 
-/** 管理端讀商品時，Web 會用到的類型、系列與回收旗標。 */
+/** 管理端讀商品時，Web 會用到的類型、系列與回收旗標。非單卡一律沒有回收。 */
 export function adminCatalogReadModel(product: {
   type: string;
   setCode?: string | null;
@@ -82,6 +83,13 @@ export function adminCatalogReadModel(product: {
   }[];
 }) {
   const variant = product.variants[0];
+  if (!productTypeSupportsBuyback(product.type)) {
+    return {
+      type: product.type,
+      setCode: product.setCode ?? null,
+      ...CLEARED_CATALOG_BUYBACK,
+    };
+  }
   return {
     type: product.type,
     setCode: product.setCode ?? null,

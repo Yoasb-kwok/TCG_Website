@@ -28,7 +28,7 @@ import {
   isCardPackProductType,
   isSingleProductType,
 } from "@/lib/product-type-display";
-import { catalogBuybackPayload } from "@/lib/buyback-catalog";
+import { catalogBuybackPayload, productTypeSupportsBuyback } from "@/lib/buyback-catalog";
 import { readUploadResponse } from "@/lib/image-upload";
 import { cn } from "@/lib/utils";
 import { useTaxonomy } from "@/providers/taxonomy-provider";
@@ -147,8 +147,11 @@ export function ProductEditDialog({
       return;
     }
 
-    const offer = catalogBuybackPayload(buybackPrice, targetBuybackQty, needsBuyback);
-    if (!offer.ok) {
+    const supportsBuyback = productTypeSupportsBuyback(product.type);
+    const offer = supportsBuyback
+      ? catalogBuybackPayload(buybackPrice, targetBuybackQty, needsBuyback)
+      : null;
+    if (offer && !offer.ok) {
       setError(offer.error);
       return;
     }
@@ -167,9 +170,13 @@ export function ProductEditDialog({
         name: name.trim(),
         price: Number(price),
         stock: Number(stock),
-        buybackPrice: offer.buybackPrice,
-        targetBuybackQty: offer.targetBuybackQty,
-        needsBuyback: offer.needsBuyback,
+        ...(offer?.ok
+          ? {
+              buybackPrice: offer.buybackPrice,
+              targetBuybackQty: offer.targetBuybackQty,
+              needsBuyback: offer.needsBuyback,
+            }
+          : {}),
         description: description.trim() || undefined,
         barcode: barcode.trim() || null,
         ...(imageUrl ? { imageUrl } : {}),
@@ -425,20 +432,18 @@ export function ProductEditDialog({
             <input type="checkbox" checked={designatedSale} onChange={(e) => setDesignatedSale(e.target.checked)} />
             指定特價（不計積分）
           </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            <input type="checkbox" checked={needsBuyback} onChange={(e) => setNeedsBuyback(e.target.checked)} />
-            是否需回收
-          </label>
           <p className="text-xs text-muted-foreground">這兩個旗標寫入規格，不會改動目錄匯入或示範商品。</p>
 
-          <BuybackOfferFields
-            buybackPrice={buybackPrice}
-            targetBuybackQty={targetBuybackQty}
-            needsBuyback={needsBuyback}
-            onBuybackPriceChange={setBuybackPrice}
-            onTargetBuybackQtyChange={setTargetBuybackQty}
-            onNeedsBuybackChange={setNeedsBuyback}
-          />
+          {product && productTypeSupportsBuyback(product.type) && (
+            <BuybackOfferFields
+              buybackPrice={buybackPrice}
+              targetBuybackQty={targetBuybackQty}
+              needsBuyback={needsBuyback}
+              onBuybackPriceChange={setBuybackPrice}
+              onTargetBuybackQtyChange={setTargetBuybackQty}
+              onNeedsBuybackChange={setNeedsBuyback}
+            />
+          )}
 
           <div>
             <Label>備註（選填）</Label>

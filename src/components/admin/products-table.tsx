@@ -16,11 +16,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { SearchInput } from "@/components/ui/search-input";
 import { SEARCH_BAR_SELECT_CLASS } from "@/lib/search-bar-styles";
-import {
-  catalogBuybackPriceLabel,
-  catalogNeedsBuybackLabel,
-  catalogTargetBuybackQtyLabel,
-} from "@/lib/buyback-catalog";
+import { catalogBuybackSummary } from "@/lib/buyback-catalog";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { getProductTypeDisplayLabel } from "@/lib/product-type-display";
 import { cn } from "@/lib/utils";
@@ -324,6 +320,7 @@ export function ProductsTable() {
               const v = p.variants[0];
               if (!v) return null;
               const isSelected = selected.has(p.id);
+              const buybackSummary = catalogBuybackSummary(p.type, v);
               return (
                 <tr
                   key={p.id}
@@ -363,13 +360,9 @@ export function ProductsTable() {
                         <p className="text-xs text-muted-foreground/80">
                           {p.cardSet ?? "—"}
                         </p>
-                        <p className="text-xs text-muted-foreground/80">
-                          {catalogBuybackPriceLabel(v.buybackPrice)}
-                          {" · "}
-                          {catalogTargetBuybackQtyLabel(v.targetBuybackQty)}
-                          {" · "}
-                          {catalogNeedsBuybackLabel(v.needsBuyback)}
-                        </p>
+                        {buybackSummary && (
+                          <p className="text-xs text-muted-foreground/80">{buybackSummary}</p>
+                        )}
                       </div>
                     </div>
                   </td>

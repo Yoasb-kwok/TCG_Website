@@ -1,5 +1,20 @@
 import { formatStaffMoney } from "@/lib/format";
 import { roundMoney } from "@/lib/pos-shared";
+import { isSingleProductType } from "@/lib/product-type-display";
+
+/** 回收（收卡）只適用於單卡。飲品／零食、卡盒、配件等一律不設回收。 */
+export const BUYBACK_SINGLE_ONLY_ERROR = "回收只適用於單卡，其他貨品不可回收";
+
+export function productTypeSupportsBuyback(type: string | null | undefined): boolean {
+  return typeof type === "string" && isSingleProductType(type);
+}
+
+/** 非單卡寫入時一律用這組值，舊資料也會在下次儲存時清掉。 */
+export const CLEARED_CATALOG_BUYBACK = {
+  buybackPrice: null,
+  targetBuybackQty: null,
+  needsBuyback: false,
+} as const;
 
 /** Matches the one-off buyback unit-price cap. A catalog offer is not a transaction. */
 export const CATALOG_BUYBACK_PRICE_MAX = 1_000_000;
@@ -109,6 +124,23 @@ export function catalogTargetBuybackQtyLabel(quantity: number | null | undefined
 
 export function catalogNeedsBuybackLabel(needsBuyback: boolean | null | undefined) {
   return needsBuyback ? "是否需回收 是" : "是否需回收 否";
+}
+
+/** 商品名單的回收資料行。非單卡回傳 null，整行不顯示。 */
+export function catalogBuybackSummary(
+  type: string | null | undefined,
+  variant: {
+    buybackPrice?: number | null;
+    targetBuybackQty?: number | null;
+    needsBuyback?: boolean | null;
+  },
+): string | null {
+  if (!productTypeSupportsBuyback(type)) return null;
+  return [
+    catalogBuybackPriceLabel(variant.buybackPrice),
+    catalogTargetBuybackQtyLabel(variant.targetBuybackQty),
+    catalogNeedsBuybackLabel(variant.needsBuyback),
+  ].join(" · ");
 }
 
 function isBlank(value: unknown) {

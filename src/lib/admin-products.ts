@@ -1,4 +1,4 @@
-import type { CatalogBuybackWrite } from "@/lib/buyback-catalog";
+import { CLEARED_CATALOG_BUYBACK, type CatalogBuybackWrite } from "@/lib/buyback-catalog";
 import {
   normalizeCatalogSetCode,
   normalizeNonSingleProductType,
@@ -42,9 +42,6 @@ export interface ManualSealedInput {
   description?: string;
   imageUrl: string;
   barcode?: string | null;
-  buybackPrice?: number | null;
-  targetBuybackQty?: number | null;
-  needsBuyback?: boolean;
 }
 
 export interface ManualAccessoryInput {
@@ -54,9 +51,6 @@ export interface ManualAccessoryInput {
   stock: number;
   imageUrl?: string;
   barcode?: string | null;
-  buybackPrice?: number | null;
-  targetBuybackQty?: number | null;
-  needsBuyback?: boolean;
   /**
    * 商品類型。建立時省略則為 ACCESSORY。
    * 更新時只有物件帶有這個鍵才會改寫。
@@ -251,7 +245,7 @@ export async function createManualSealed(input: ManualSealedInput) {
           stock: input.stock,
           sku,
           barcode,
-          ...catalogBuybackData(input),
+          ...CLEARED_CATALOG_BUYBACK,
         },
       },
     },
@@ -297,7 +291,7 @@ export async function createManualAccessory(input: ManualAccessoryInput, deps?: 
           stock: input.stock,
           sku,
           barcode,
-          ...catalogBuybackData(input),
+          ...CLEARED_CATALOG_BUYBACK,
         },
       },
     },
@@ -426,7 +420,7 @@ export async function updateManualSealed(
     }),
     prisma.productVariant.update({
       where: { id: variantId },
-      data: { price: input.price, stock: input.stock, ...barcodeUpdate, ...catalogBuybackData(input) },
+      data: { price: input.price, stock: input.stock, ...barcodeUpdate, ...CLEARED_CATALOG_BUYBACK },
     }),
   ]);
 
@@ -484,7 +478,7 @@ export async function updateManualAccessory(
     }),
     prisma.productVariant.update({
       where: { id: variantId },
-      data: { price: input.price, stock: input.stock, ...barcodeUpdate, ...catalogBuybackData(input) },
+      data: { price: input.price, stock: input.stock, ...barcodeUpdate, ...CLEARED_CATALOG_BUYBACK },
     }),
   ]);
 

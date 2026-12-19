@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createManualAccessory, updateManualAccessory } from "./admin-products";
-import { catalogBuybackPatch, catalogBuybackPayload } from "./buyback-catalog";
 import {
   accessoryTypeSetFromBody,
   adminCatalogReadModel,
@@ -61,6 +60,14 @@ type ProductUpdateData = {
   setSortIndex?: number;
   images?: { create?: { url: string } };
 };
+
+function pickBuyback(data: Record<string, unknown> | undefined) {
+  return {
+    buybackPrice: data?.buybackPrice,
+    targetBuybackQty: data?.targetBuybackQty,
+    needsBuyback: data?.needsBuyback,
+  };
+}
 
 function memoryCatalog() {
   const products = new Map<string, ProductRow>();
@@ -151,21 +158,14 @@ function memoryCatalog() {
   return { db: db as never, writes };
 }
 
-test("accessory create persists type, set code, barcode, and the recycle flag", async () => {
+test("accessory create persists type, set code, and barcode, and never stores a buyback offer", async () => {
   const store = memoryCatalog();
-  const offer = catalogBuybackPayload(12.5, 4, true);
-  assert.equal(offer.ok, true);
-  if (!offer.ok) return;
-
   const created = await createManualAccessory(
     {
       name: "火箭兵團 皮長卡盒(日)",
       price: 0,
       stock: 0,
       barcode: "4521329431758",
-      buybackPrice: offer.buybackPrice,
-      targetBuybackQty: offer.targetBuybackQty,
-      needsBuyback: offer.needsBuyback,
       type: " ACCESSORY ",
       setCode: " M6a ",
     },
@@ -178,39 +178,31 @@ test("accessory create persists type, set code, barcode, and the recycle flag", 
   assert.equal(created.cardSet, "M6a");
   assert.equal(created.setSortIndex, 4);
   assert.equal(created.variants[0]?.barcode, "4521329431758");
-  assert.equal(created.variants[0]?.needsBuyback, true);
-  assert.equal(created.variants[0]?.buybackPrice, 12.5);
-  assert.equal(created.variants[0]?.targetBuybackQty, 4);
-  assert.equal(store.writes.find((write) => write.kind === "create-variant")?.data.needsBuyback, true);
+  assert.deepEqual(
+    pickBuyback(store.writes.find((write) => write.kind === "create-variant")?.data),
+    { buybackPrice: null, targetBuybackQty: null, needsBuyback: false },
+  );
   assert.deepEqual(adminCatalogReadModel(created), {
     type: "ACCESSORY",
     setCode: "M6a",
-    needsBuyback: true,
-    buybackPrice: 12.5,
-    targetBuybackQty: 4,
+    needsBuyback: false,
+    buybackPrice: null,
+    targetBuybackQty: null,
   });
 });
 
-test("admin read keeps price and quantity when only 是否需回收 changes", async () => {
+test("飲品／零食 update clears any saved buyback offer", async () => {
   const store = memoryCatalog();
   const created = await createManualAccessory(
-    {
-      name: "合味道",
-      price: 18,
-      stock: 6,
-      buybackPrice: 8,
-      targetBuybackQty: 2,
-      needsBuyback: false,
-      type: "FOOD_BEVERAGE",
-      setCode: "SV3",
-    },
+    { name: "合味道", price: 18, stock: 6, type: "FOOD_BEVERAGE", setCode: "SV3" },
     { db: store.db, sortMaps: SORT_MAPS },
   );
   assert.ok(created);
+  await (store.db as { productVariant: { update: (args: unknown) => Promise<unknown> } }).productVariant.update({
+    where: { id: created.variants[0].id },
+    data: { buybackPrice: 8, targetBuybackQty: 2, needsBuyback: true },
+  });
 
-  const flag = catalogBuybackPatch({ needsBuyback: true });
-  assert.equal(flag.ok, true);
-  if (!flag.ok) return;
   const updated = await updateManualAccessory(
     created.id,
     created.variants[0].id,
@@ -218,24 +210,40 @@ test("admin read keeps price and quantity when only 是否需回收 changes", as
       name: "合味道",
       price: 18,
       stock: 6,
-      ...flag.data,
-      ...accessoryTypeSetFromBody({ name: "合味道", price: 18, stock: 6, needsBuyback: true }),
+      ...accessoryTypeSetFromBody({ name: "合味道", price: 18, stock: 6 }),
     },
     { db: store.db, sortMaps: SORT_MAPS },
   );
 
   assert.ok(updated);
+  assert.equal(updated.variants[0]?.buybackPrice, null);
+  assert.equal(updated.variants[0]?.targetBuybackQty, null);
+  assert.equal(updated.variants[0]?.needsBuyback, false);
   assert.deepEqual(adminCatalogReadModel(updated), {
     type: "FOOD_BEVERAGE",
+    setCode: "SV3",
+    needsBuyback: false,
+    buybackPrice: null,
+    targetBuybackQty: null,
+  });
+});
+
+test("admin read hides stale buyback data on non-single rows and keeps it on 單卡", () => {
+  const variants = [{ buybackPrice: 8, targetBuybackQty: 2, needsBuyback: true }];
+  assert.deepEqual(adminCatalogReadModel({ type: "FOOD_BEVERAGE", setCode: null, variants }), {
+    type: "FOOD_BEVERAGE",
+    setCode: null,
+    needsBuyback: false,
+    buybackPrice: null,
+    targetBuybackQty: null,
+  });
+  assert.deepEqual(adminCatalogReadModel({ type: "SINGLE", setCode: "SV3", variants }), {
+    type: "SINGLE",
     setCode: "SV3",
     needsBuyback: true,
     buybackPrice: 8,
     targetBuybackQty: 2,
   });
-  const variantWrite = store.writes.filter((write) => write.kind === "variant").at(-1);
-  assert.equal(variantWrite?.data.needsBuyback, true);
-  assert.equal("buybackPrice" in (variantWrite?.data ?? {}), false);
-  assert.equal("targetBuybackQty" in (variantWrite?.data ?? {}), false);
 });
 
 test("accessory update writes type and set code, and an older payload leaves them in place", async () => {
@@ -245,16 +253,12 @@ test("accessory update writes type and set code, and an older payload leaves the
       name: "火箭兵團 皮長卡盒(日)",
       price: 30,
       stock: 1,
-      needsBuyback: true,
-      buybackPrice: 15,
-      targetBuybackQty: 1,
     },
     { db: store.db, sortMaps: SORT_MAPS },
   );
   assert.ok(created);
   assert.equal(created.type, "ACCESSORY");
   assert.equal(created.setCode, null);
-  assert.equal(created.variants[0]?.needsBuyback, true);
 
   const typed = await updateManualAccessory(
     created.id,
@@ -271,9 +275,9 @@ test("accessory update writes type and set code, and an older payload leaves the
   assert.deepEqual(adminCatalogReadModel(typed), {
     type: "ACCESSORY",
     setCode: "M6a",
-    needsBuyback: true,
-    buybackPrice: 15,
-    targetBuybackQty: 1,
+    needsBuyback: false,
+    buybackPrice: null,
+    targetBuybackQty: null,
   });
 
   const kept = await updateManualAccessory(
@@ -292,8 +296,6 @@ test("accessory update writes type and set code, and an older payload leaves the
   assert.equal(kept.type, "ACCESSORY");
   assert.equal(kept.setCode, "M6a");
   assert.equal(kept.cardSet, "M6a");
-  assert.equal(kept.variants[0]?.needsBuyback, true);
-  assert.equal(kept.variants[0]?.buybackPrice, 15);
 
   const cleared = await updateManualAccessory(
     created.id,
@@ -321,7 +323,7 @@ test("non-single types can store a set code, and SINGLE cannot use this writer",
     assert.equal(parsed.value, type);
     const store = memoryCatalog();
     const created = await createManualAccessory(
-      { name: type, price: 1, stock: 1, type, setCode: "SV3", needsBuyback: false },
+      { name: type, price: 1, stock: 1, type, setCode: "SV3" },
       { db: store.db, sortMaps: SORT_MAPS },
     );
     assert.equal(created?.type, type);
