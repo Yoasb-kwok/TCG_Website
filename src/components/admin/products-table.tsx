@@ -57,6 +57,9 @@ export interface AdminProduct {
 
 const PAGE_SIZE = 30;
 
+export const PRODUCTS_PAGE_NOTE =
+  "這裡只建立貨品。售價和數量在「倉存」點算，撳「進貨」入庫，成本會同時記入損益。回收價和希望回收數量在建立或編輯商品時設定，收卡畫面只顯示。";
+
 export function ProductsTable() {
   const { labelFor, optionsFor } = useTaxonomy();
   const setOptions = optionsFor("SET_CODE");

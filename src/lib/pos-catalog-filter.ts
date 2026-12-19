@@ -15,16 +15,6 @@ export function posShelfNeedsFullList(input: {
   return searching || seriesOrRarity || narrowType;
 }
 
-/** Inventory stays blank until staff pick a type, series, rarity, or a search. */
-export function inventoryListReady(input: {
-  search: string;
-  type: string;
-  setCode: string;
-  rarityTier: string;
-}): boolean {
-  return input.search.trim().length > 0 || input.type !== "" || input.setCode !== "" || input.rarityTier !== "";
-}
-
 export interface PosChoiceLabel {
   value: string;
   label: string;
@@ -87,16 +77,10 @@ export function labelStockedChoices(
 }
 
 /**
- * Stock status is applied on the client, so a stock filter needs every row of
- * the already narrowed query. A stock chip by itself does not open the list.
+ * Inventory lists every product from the start, a page at a time. Stock status
+ * is applied on the client, so a stock filter or a search loads every row of
+ * the current query instead.
  */
-export function inventoryNeedsFullList(input: {
-  search: string;
-  type: string;
-  setCode: string;
-  rarityTier: string;
-  stock: string;
-}): boolean {
-  if (!inventoryListReady(input)) return false;
+export function inventoryNeedsFullList(input: { search: string; stock: string }): boolean {
   return input.search.trim().length > 0 || input.stock !== "all";
 }

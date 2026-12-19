@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CatalogCardDto, CatalogChangelogDto } from "@/lib/catalog-query";
@@ -112,11 +113,9 @@ export function CatalogManager() {
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="catalog-file">CSV 檔</Label>
-            <input
+            <FileInput
               id="catalog-file"
-              type="file"
               accept=".csv,text/csv"
-              className="block w-full text-sm"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
           </div>

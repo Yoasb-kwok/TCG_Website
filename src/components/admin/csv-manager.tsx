@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FileInput } from "@/components/ui/file-input";
 
 interface ImportError {
   row: number;
@@ -104,12 +105,11 @@ export function CsvManager() {
           <label htmlFor="csv-file-input" className="text-sm font-medium">
             CSV 檔
           </label>
-          <input
+          <FileInput
             ref={fileRef}
             id="csv-file-input"
-            type="file"
             accept=".csv,text/csv"
-            className="block max-w-full text-sm"
+            className="w-auto"
           />
           <a
             href="/api/admin/import-template"
