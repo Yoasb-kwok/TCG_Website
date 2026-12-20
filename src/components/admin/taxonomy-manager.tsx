@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
+import { isHiddenCatalogGame } from "@/lib/games";
 import { optionMatchesSearch } from "@/lib/product-search";
 import { useTaxonomy } from "@/providers/taxonomy-provider";
 import type { TaxonomyOptionDto } from "@/lib/taxonomy-types";
@@ -876,6 +877,14 @@ export function TaxonomyManager({ variant = "page" }: TaxonomyManagerProps) {
                                 title="內建或由現有商品帶出，未儲存在標籤表；無法刪除，可按眼睛停用（隱藏）"
                               >
                                 內建
+                              </span>
+                            )}
+                            {activeKind === "GAME" && isHiddenCatalogGame(item.value) && (
+                              <span
+                                className="ml-2 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground"
+                                title="非寶可夢系列，前台選單一律隱藏；啟用或停用不影響前台"
+                              >
+                                前台已隱藏
                               </span>
                             )}
                           </td>

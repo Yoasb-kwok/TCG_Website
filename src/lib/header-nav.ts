@@ -1,5 +1,6 @@
 import { LATEST_LISTING_HREF } from "@/lib/constants";
 import { EVENT_NEWS_HREF, EVENT_NEWS_LABEL } from "@/lib/event-news";
+import { isHiddenCatalogGame } from "@/lib/games";
 import { POKEMON_TYPE_LINKS, visiblePokemonTypeLinks } from "@/lib/storefront-game-lines";
 import {
   isStorefrontOptionHidden,
@@ -18,6 +19,8 @@ export interface HeaderNavItem {
   id: string;
   label: string;
   href?: string;
+  /** CATALOG_GAMES slug this column opens. It follows that line's hidden flag and GAME row. */
+  game?: string;
   /** Existing catalog line with no products. The products page already shows 敬請期待. */
   comingSoon?: boolean;
   children?: readonly HeaderNavLink[];
@@ -29,12 +32,14 @@ export const HEADER_NAV: readonly HeaderNavItem[] = [
     id: "pokemon",
     label: "寶可夢",
     href: HEADER_POKEMON_HREF,
+    game: "pokemon",
     children: POKEMON_TYPE_LINKS.map((link) => ({ label: link.label, href: link.href })),
   },
   {
     id: "riftbound",
     label: "符文戰場",
     href: HEADER_RIFTBOUND_HREF,
+    game: "league",
     comingSoon: true,
   },
   { id: "products", label: "商品", href: "/products" },
@@ -53,14 +58,18 @@ export const HEADER_NAV: readonly HeaderNavItem[] = [
   },
 ];
 
-/** Header game and product-type links follow the same inactive rows as the filter column. */
+/** Header game and product-type links follow the same hidden lines and inactive rows as the filter column. */
 export function visibleHeaderNav(visibility?: {
   games?: StorefrontVisibilityRow[] | null;
   productTypes?: StorefrontVisibilityRow[] | null;
 }): HeaderNavItem[] {
   return HEADER_NAV.flatMap((item) => {
-    if (item.id === "pokemon" && isStorefrontOptionHidden(visibility?.games, "pokemon")) return [];
-    if (item.id === "riftbound" && isStorefrontOptionHidden(visibility?.games, "league")) return [];
+    if (
+      item.game &&
+      (isHiddenCatalogGame(item.game) || isStorefrontOptionHidden(visibility?.games, item.game))
+    ) {
+      return [];
+    }
     if (item.id !== "pokemon") return [item];
     const children = visiblePokemonTypeLinks(visibility?.productTypes).map((link) => ({
       label: link.label,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isComingSoonGame, isSupportedCatalogGame } from "./games";
+import { isComingSoonGame, isHiddenCatalogGame, isSupportedCatalogGame } from "./games";
 import {
   ALL_PRODUCTS_HREF,
   ALL_PRODUCTS_LABEL,
@@ -62,22 +62,38 @@ test("英雄聯盟 stays coming soon and names 符文戰場 as secondary text", 
   assert.equal(isSupportedCatalogGame("league"), false);
 });
 
-test("admin can hide one game line or Pokémon shelf without hiding the rest", () => {
+test("Boss hid every non-Pokémon line, so the storefront lists Pokémon only", () => {
+  for (const line of STOREFRONT_GAME_LINES) {
+    assert.equal(isHiddenCatalogGame(line.slug), line.slug !== "pokemon");
+  }
+  assert.equal(isHiddenCatalogGame(null), false);
+  assert.equal(isHiddenCatalogGame("not-a-game"), false);
   assert.deepEqual(
     visibleStorefrontGameLines(undefined).map((line) => line.slug),
-    STOREFRONT_GAME_LINES.map((line) => line.slug),
+    ["pokemon"],
   );
+  const visibleLabels = visibleStorefrontGameLines(undefined).map((line) => line.label);
+  for (const label of COMING_SOON_LABELS) {
+    assert.equal(visibleLabels.includes(label), false);
+  }
+});
+
+test("an active GAME row does not bring back a hidden line", () => {
   assert.deepEqual(
-    visibleStorefrontGameLines([{ value: "cyberpunk", active: true }]).map((line) => line.slug),
-    STOREFRONT_GAME_LINES.map((line) => line.slug),
+    visibleStorefrontGameLines([
+      { value: "cyberpunk", active: true },
+      { value: "league", active: true },
+    ]).map((line) => line.slug),
+    ["pokemon"],
   );
-  const hiddenGame = visibleStorefrontGameLines([{ value: "Cyberpunk", active: false }]);
-  assert.equal(
-    hiddenGame.some((line) => line.slug === "cyberpunk"),
-    false,
+});
+
+test("admin can hide Pokémon or one Pokémon shelf without hiding the rest", () => {
+  assert.deepEqual(visibleStorefrontGameLines([{ value: "pokemon", active: false }]), []);
+  assert.deepEqual(
+    visibleStorefrontGameLines([{ value: "Cyberpunk", active: false }]).map((line) => line.slug),
+    ["pokemon"],
   );
-  assert.equal(hiddenGame[0]?.slug, "pokemon");
-  assert.equal(hiddenGame.length, STOREFRONT_GAME_LINES.length - 1);
 
   assert.deepEqual(
     visiblePokemonTypeLinks(undefined).map((link) => link.label),

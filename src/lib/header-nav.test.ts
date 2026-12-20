@@ -44,11 +44,18 @@ describe("storefront header nav", () => {
     assert.equal(headerNavItemCurrent(events, { pathname: "/products", game: "", latest: false }), false);
   });
 
-  it("hides a header game or product type only after that row is inactive", () => {
+  it("drops 符文戰場 because Boss hid every non-Pokémon line", () => {
     assert.deepEqual(
       visibleHeaderNav().map((item) => item.label),
-      HEADER_NAV.map((item) => item.label),
+      ["寶可夢", "商品", "最新預訂", "會員計劃", "活動消息", "卡牌服務"],
     );
+    assert.equal(
+      visibleHeaderNav({ games: [{ value: "league", active: true }] }).some((item) => item.id === "riftbound"),
+      false,
+    );
+  });
+
+  it("hides Pokémon or a product type only after that row is inactive", () => {
     assert.deepEqual(
       visibleHeaderNav().find((item) => item.id === "pokemon")?.children?.map((child) => child.label),
       ["單卡", "封盒", "補充包", "禮盒", "配件"],
@@ -60,18 +67,8 @@ describe("storefront header nav", () => {
       false,
     );
     assert.equal(
-      withoutPokemon.some((item) => item.id === "riftbound"),
-      true,
-    );
-    assert.equal(
       withoutPokemon.some((item) => item.label === "卡牌服務"),
       true,
-    );
-
-    const withoutRift = visibleHeaderNav({ games: [{ value: "league", active: false }] });
-    assert.equal(
-      withoutRift.some((item) => item.id === "riftbound"),
-      false,
     );
     assert.deepEqual(
       visibleHeaderNav({ productTypes: [{ value: "GIFT_BOX", active: false }] })

@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/marketplace/marketplace-shell";
 import { CATALOG_FRAME_PRODUCTS, isGenericDemoCatalog } from "@/lib/catalog-frame";
+import { DEFAULT_CATALOG_GAME, isHiddenCatalogGame } from "@/lib/games";
 import { enrichProduct, getProducts } from "@/lib/products";
 import {
   filtersFromSearchParams,
@@ -60,6 +62,10 @@ export default async function ProductsPage({
 }) {
   const raw = await searchParams;
   const url = recordToURLSearchParams(raw);
+  if (isHiddenCatalogGame(url.get("game"))) {
+    url.set("game", DEFAULT_CATALOG_GAME);
+    redirect(`/products?${url.toString()}`);
+  }
   const request = storefrontRequestParams(url, filtersFromSearchParams(url), 1);
   const initialKey = request.toString();
   const loaded = toClientCatalog(
