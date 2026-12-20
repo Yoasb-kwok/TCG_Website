@@ -83,7 +83,7 @@ export function fileShopBoard(filePath = defaultFilePath): ShopBoardAccess {
   };
 }
 
-async function ensureShopBoardTable(prisma: PrismaClient) {
+export async function ensureShopBoardTable(prisma: PrismaClient) {
   if (!tableReady) {
     tableReady = prisma
       .$executeRawUnsafe(ENSURE_TABLE)

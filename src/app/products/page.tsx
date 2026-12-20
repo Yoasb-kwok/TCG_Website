@@ -1,5 +1,8 @@
+import { redirect } from "next/navigation";
 import { MarketplaceShell } from "@/components/marketplace/marketplace-shell";
 import { CATALOG_FRAME_PRODUCTS, isGenericDemoCatalog } from "@/lib/catalog-frame";
+import { findGameTheme } from "@/lib/storefront-games";
+import { getStorefrontGames } from "@/lib/storefront-games-store";
 import { enrichProduct, getProducts } from "@/lib/products";
 import {
   filtersFromSearchParams,
@@ -60,6 +63,15 @@ export default async function ProductsPage({
 }) {
   const raw = await searchParams;
   const url = recordToURLSearchParams(raw);
+  const requestedGame = url.get("game")?.trim();
+  if (requestedGame) {
+    const theme = findGameTheme(await getStorefrontGames(), requestedGame);
+    if (!theme?.visible) {
+      url.delete("game");
+      const rest = url.toString();
+      redirect(rest ? `/products?${rest}` : "/products");
+    }
+  }
   const request = storefrontRequestParams(url, filtersFromSearchParams(url), 1);
   const initialKey = request.toString();
   const loaded = toClientCatalog(

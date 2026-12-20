@@ -1,8 +1,9 @@
 /**
- * Storefront game slugs.
- * Pokémon is the live catalog. Other named lines appear in the menu as
- * 敬請期待 and stay unsupported, so the catalog query does not invent products
- * for them. No game query is the full shoppable catalog (全部商品).
+ * Built-in game slugs. Which ones the storefront shows, and where, is the
+ * merchant's 遊戲主題 setting (src/lib/storefront-games.ts); this list is its
+ * starting point. Pokémon is the live catalog. Other lines open as 敬請期待
+ * and stay unsupported, so the catalog query does not invent products for
+ * them. No game query is the full shoppable catalog (全部商品).
  */
 
 export const DEFAULT_CATALOG_GAME = "pokemon";

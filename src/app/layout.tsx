@@ -7,6 +7,8 @@ import { CartProvider } from "@/providers/cart-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { SITE_BRAND, SITE_TAGLINE } from "@/lib/constants";
 import { getSiteBrand } from "@/lib/site-brand";
+import { getStorefrontGames } from "@/lib/storefront-games-store";
+import { StorefrontGamesProvider } from "@/providers/storefront-games-provider";
 import { resolveSocialLinks } from "@/lib/social";
 import { resolveWhatsAppHref } from "@/lib/whatsapp";
 import {
@@ -49,7 +51,7 @@ export default async function RootLayout({
   const themePreference: ThemePreference =
     pref === "light" || pref === "dark" || pref === "system" ? pref : "dark";
   const whatsappHref = resolveWhatsAppHref();
-  const brand = await getSiteBrand();
+  const [brand, games] = await Promise.all([getSiteBrand(), getStorefrontGames()]);
 
   return (
     <html
@@ -86,13 +88,15 @@ export default async function RootLayout({
         >
           <AuthSessionProvider>
             <CartProvider>
-              <StorefrontFrame
-                whatsappHref={whatsappHref}
-                socialLinks={resolveSocialLinks({ whatsappHref })}
-                brand={brand}
-              >
-                {children}
-              </StorefrontFrame>
+              <StorefrontGamesProvider games={games}>
+                <StorefrontFrame
+                  whatsappHref={whatsappHref}
+                  socialLinks={resolveSocialLinks({ whatsappHref })}
+                  brand={brand}
+                >
+                  {children}
+                </StorefrontFrame>
+              </StorefrontGamesProvider>
             </CartProvider>
           </AuthSessionProvider>
         </ThemeProvider>

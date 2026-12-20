@@ -8,9 +8,10 @@ import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import {
   ALL_PRODUCTS_HREF,
   ALL_PRODUCTS_LABEL,
-  visiblePokemonTypeLinks,
-  visibleStorefrontGameLines,
+  gameTypeLinks,
 } from "@/lib/storefront-game-lines";
+import { gameThemeHref, visibleGameThemes } from "@/lib/storefront-games";
+import { useStorefrontGames } from "@/providers/storefront-games-provider";
 import { cn } from "@/lib/utils";
 
 export function GameLineNav({
@@ -28,8 +29,7 @@ export function GameLineNav({
 }) {
   const searchParams = useSearchParams();
   const { grouped } = usePublicTaxonomy();
-  const gameLines = visibleStorefrontGameLines(grouped.GAME);
-  const typeLinks = visiblePokemonTypeLinks(grouped.PRODUCT_TYPE);
+  const gameLines = visibleGameThemes(useStorefrontGames());
   const game = searchParams.get("game")?.trim().toLowerCase() ?? "";
   const type = searchParams.get("type")?.trim() ?? "";
   const narrowed =
@@ -38,8 +38,7 @@ export function GameLineNav({
     Boolean(searchParams.get("language")?.trim()) ||
     Boolean(searchParams.get("cardSet")?.trim()) ||
     searchParams.getAll("setCode").some((value) => value.trim());
-  const [expanded, setExpanded] = useState(true);
-  const typesId = `${idPrefix}-pokemon-types`;
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
   return (
     <nav aria-label="遊戲" className={cn(showHeading && "rounded-[16px] bg-white p-4")}>
@@ -57,14 +56,15 @@ export function GameLineNav({
           />
         </li>
         {gameLines.map((line) => {
-          const current = game === line.slug && !type;
-          if (line.slug !== "pokemon") {
+          const href = gameThemeHref(line);
+          const typeLinks = line.showTypeLinks ? gameTypeLinks(line.slug, grouped.PRODUCT_TYPE) : [];
+          if (typeLinks.length === 0) {
             return (
               <li key={line.slug}>
                 <GameLineLink
-                  href={line.href}
+                  href={href}
                   label={line.label}
-                  secondary={line.secondary}
+                  secondary={line.subtitle || undefined}
                   current={game === line.slug}
                   onNavigate={onNavigate}
                 />
@@ -72,6 +72,16 @@ export function GameLineNav({
             );
           }
 
+          const current = game === line.slug && !type;
+          const expanded = !collapsed.has(line.slug);
+          const typesId = `${idPrefix}-${line.slug}-types`;
+          const toggle = () =>
+            setCollapsed((previous) => {
+              const next = new Set(previous);
+              if (next.has(line.slug)) next.delete(line.slug);
+              else next.add(line.slug);
+              return next;
+            });
           return (
             <li key={line.slug}>
               <div
@@ -81,37 +91,36 @@ export function GameLineNav({
                 )}
               >
                 <GameLineLink
-                  href={line.href}
+                  href={href}
                   label={line.label}
+                  secondary={line.subtitle || undefined}
                   current={current}
                   onNavigate={onNavigate}
                   className="flex-1"
                   bare
                 />
-                {typeLinks.length > 0 ? (
-                  <button
-                    type="button"
-                    className="px-3 text-trtcg-muted hover:text-trtcg-ink"
-                    aria-expanded={expanded}
-                    aria-controls={typesId}
-                    aria-label={expanded ? "收合 Pokémon TCG 分類" : "展開 Pokémon TCG 分類"}
-                    onClick={() => setExpanded((open) => !open)}
-                  >
-                    <ChevronRight
-                      className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  className="px-3 text-trtcg-muted hover:text-trtcg-ink"
+                  aria-expanded={expanded}
+                  aria-controls={typesId}
+                  aria-label={expanded ? `收合 ${line.label} 分類` : `展開 ${line.label} 分類`}
+                  onClick={toggle}
+                >
+                  <ChevronRight
+                    className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")}
+                    aria-hidden="true"
+                  />
+                </button>
               </div>
-              {expanded && typeLinks.length > 0 ? (
+              {expanded ? (
                 <ul id={typesId} className="border-l border-trtcg-line/80 py-1 pl-3">
                   {typeLinks.map((link) => (
                     <li key={link.type}>
                       <GameLineLink
                         href={link.href}
                         label={link.label}
-                        current={game === "pokemon" && type === link.type}
+                        current={game === line.slug && type === link.type}
                         onNavigate={onNavigate}
                         nested
                       />
