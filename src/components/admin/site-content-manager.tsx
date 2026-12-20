@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Plus, Trash2, Upload } from "lucide-react";
 import { BrandEditor } from "@/components/admin/brand-editor";
+import { HomeFeaturedEditor } from "@/components/admin/home-featured-editor";
 import { HomeServicesEditor } from "@/components/admin/home-services-editor";
 import { MapVideoEditor } from "@/components/admin/map-video-editor";
-import { MenuBannerEditor } from "@/components/admin/menu-banner-editor";
 import { RecycleListingsEditor } from "@/components/admin/recycle-listings-editor";
 import { BUILTIN_HERO_ARTWORK, heroUsesBuiltinArtwork } from "@/lib/home-hero";
 import { readUploadResponse } from "@/lib/image-upload";
@@ -57,10 +57,8 @@ async function parseJsonResponse<T = Record<string, unknown>>(res: Response): Pr
 }
 
 export function SiteContentManager() {
-  const [activeTab, setActiveTab] = useState<"brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about">("brand");
+  const [activeTab, setActiveTab] = useState<"brand" | "home" | "featured" | "services" | "recycle" | "about">("brand");
   const [banners, setBanners] = useState<BannerFormItem[]>([]);
-  const [featuredProductIds, setFeaturedProductIds] = useState<string[]>([]);
-  const [popularProducts, setPopularProducts] = useState<{ id: string; name: string; purchaseCount: number }[]>([]);
   const [bannersUsingDefaults, setBannersUsingDefaults] = useState(false);
   const [aboutFallback, setAboutFallback] = useState(false);
   const bannerFileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -90,8 +88,6 @@ export function SiteContentManager() {
 
       const homeData = await parseJsonResponse<{
         banners?: BannerFormItem[];
-        featuredProductIds?: string[];
-        popularProducts?: { id: string; name: string; purchaseCount: number }[];
         bannersUsingDefaults?: boolean;
         fallback?: boolean;
         error?: string;
@@ -116,8 +112,6 @@ export function SiteContentManager() {
       setError(null);
 
       setBanners((homeData.banners ?? []).map((item: BannerFormItem) => ({ ...item })));
-      setFeaturedProductIds(homeData.featuredProductIds ?? []);
-      setPopularProducts(homeData.popularProducts ?? []);
       setBannersUsingDefaults(Boolean(homeData.bannersUsingDefaults ?? homeData.fallback));
 
       setPageTitle(aboutData.pageTitle ?? "");
@@ -177,7 +171,6 @@ export function SiteContentManager() {
           gradient: item.gradient,
           active: item.active,
         })),
-        featuredProductIds,
       };
       const res = await fetch("/api/admin/content/home", {
         method: "PUT",
@@ -236,7 +229,6 @@ export function SiteContentManager() {
           {[
             ["brand", "品牌"],
             ["home", "首頁 Banner"],
-            ["menu", "商品選單"],
             ["featured", "熱門商品"],
             ["services", "首頁服務卡"],
             ["recycle", "單卡回收"],
@@ -246,7 +238,7 @@ export function SiteContentManager() {
               key={key}
               type="button"
               onClick={() =>
-                setActiveTab(key as "brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about")
+                setActiveTab(key as "brand" | "home" | "featured" | "services" | "recycle" | "about")
               }
               className={cn(
                 "border-b-2 px-4 py-2 text-sm transition",
@@ -292,8 +284,6 @@ export function SiteContentManager() {
       {message && <p className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-400">{message}</p>}
 
       {activeTab === "brand" && <BrandEditor />}
-
-      {activeTab === "menu" && <MenuBannerEditor />}
 
       {activeTab === "home" && (
         <div className="space-y-3">
@@ -394,27 +384,7 @@ export function SiteContentManager() {
         </div>
       )}
 
-      {activeTab === "featured" && (
-        <div className="space-y-4">
-          <p className="rounded-md border border-blue-400/30 bg-blue-500/10 p-3 text-sm text-blue-100">
-            熱門商品暫時不顯示缺貨，並按已完成購買件數（已付款、已出貨或已完成訂單）排前 4。手動名單不會改前台。
-          </p>
-          {popularProducts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">目前沒有有貨商品。</p>
-          ) : (
-            <ol className="space-y-2">
-              {popularProducts.map((product, index) => (
-                <li key={product.id} className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-                  <span>
-                    {index + 1}. {product.name}
-                  </span>
-                  <span className="text-muted-foreground">已完成購買 {product.purchaseCount} 件</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+      {activeTab === "featured" && <HomeFeaturedEditor />}
 
       {activeTab === "services" && <HomeServicesEditor />}
       {activeTab === "recycle" && <RecycleListingsEditor />}
