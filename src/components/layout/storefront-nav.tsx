@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
+import { useStorefrontGames } from "@/providers/storefront-games-provider";
 import {
   headerNavItemCurrent,
   visibleHeaderNav,
@@ -27,10 +28,8 @@ export function StorefrontDesktopNav({
   const [openId, setOpenId] = useState<string | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { grouped } = usePublicTaxonomy();
-  const items = visibleHeaderNav({
-    games: grouped.GAME,
-    productTypes: grouped.PRODUCT_TYPE,
-  });
+  const games = useStorefrontGames();
+  const items = visibleHeaderNav({ games, productTypes: grouped.PRODUCT_TYPE });
 
   function cancelClose() {
     if (closeTimer.current) {
@@ -171,10 +170,8 @@ export function StorefrontMobileNav({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const { grouped } = usePublicTaxonomy();
-  const items = visibleHeaderNav({
-    games: grouped.GAME,
-    productTypes: grouped.PRODUCT_TYPE,
-  });
+  const games = useStorefrontGames();
+  const items = visibleHeaderNav({ games, productTypes: grouped.PRODUCT_TYPE });
 
   return (
     <div>

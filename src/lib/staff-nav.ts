@@ -6,6 +6,7 @@
 export const MERCHANT_SIDEBAR_LINKS = [
   { href: "/admin", label: "總覽", exact: true },
   { href: "/admin/taxonomy", label: "標籤管理" },
+  { href: "/admin/games", label: "遊戲主題" },
   { href: "/admin/catalog", label: "卡表目錄" },
   { href: "/admin/accounts", label: "帳戶" },
   { href: "/admin/preorders", label: "預購及轉帳" },

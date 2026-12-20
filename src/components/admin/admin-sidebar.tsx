@@ -14,6 +14,7 @@ import {
   LogOut,
   ExternalLink,
   Images,
+  Gamepad2,
   type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 const ICONS: Record<(typeof MERCHANT_SIDEBAR_LINKS)[number]["href"], LucideIcon> = {
   "/admin": LayoutDashboard,
   "/admin/taxonomy": Tags,
+  "/admin/games": Gamepad2,
   "/admin/catalog": Library,
   "/admin/accounts": Users,
   "/admin/preorders": ClipboardList,

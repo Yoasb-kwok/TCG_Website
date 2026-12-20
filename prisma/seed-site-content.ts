@@ -32,33 +32,6 @@ async function seedBanners() {
   console.log(`✓ 已建立 ${HERO_BANNERS.length} 筆 Banner`);
 }
 
-async function seedFeatured() {
-  const count = await prisma.homeFeaturedProduct.count();
-  if (count > 0) {
-    console.log(`✓ 熱門商品已有 ${count} 筆，略過`);
-    return;
-  }
-
-  const products = await prisma.product.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 4,
-    select: { id: true, name: true },
-  });
-
-  if (!products.length) {
-    console.log("⚠ 資料庫沒有商品，略過熱門商品種子");
-    return;
-  }
-
-  await prisma.homeFeaturedProduct.createMany({
-    data: products.map((product, index) => ({
-      productId: product.id,
-      sortIndex: index,
-    })),
-  });
-  console.log(`✓ 已建立 ${products.length} 筆熱門商品：${products.map((p) => p.name).join("、")}`);
-}
-
 async function seedAbout() {
   const existing = await prisma.aboutPageContent.findUnique({
     where: { id: "default" },
@@ -105,41 +78,13 @@ async function seedAbout() {
   console.log("✓ 已建立關於我們預設內容");
 }
 
-async function seedMenuBanner() {
-  const existing = await prisma.menuBanner.findUnique({ where: { id: "default" } });
-  if (existing?.imageUrl) {
-    console.log("✓ 商品選單 Banner 已有圖片，略過");
-    return;
-  }
-
-  await prisma.menuBanner.upsert({
-    where: { id: "default" },
-    create: {
-      id: "default",
-      imageUrl: "/banners/menu-demo.jpg",
-      href: "/products",
-      title: "商品選單",
-      active: true,
-    },
-    update: {
-      imageUrl: "/banners/menu-demo.jpg",
-      href: "/products",
-      title: "商品選單",
-      active: true,
-    },
-  });
-  console.log("✓ 已建立商品選單 Banner 示範圖");
-}
-
 async function main() {
   if (!process.env.DATABASE_URL) {
     throw new Error("請在 .env 設定 DATABASE_URL");
   }
 
   await seedBanners();
-  await seedFeatured();
   await seedAbout();
-  await seedMenuBanner();
   console.log("網站內容種子完成");
 }
 

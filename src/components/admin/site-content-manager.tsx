@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { BrandEditor } from "@/components/admin/brand-editor";
 import { HomeBannerEditor } from "@/components/admin/home-banner-editor";
+import { HomeFeaturedEditor } from "@/components/admin/home-featured-editor";
 import { HomeServicesEditor } from "@/components/admin/home-services-editor";
 import { MapVideoEditor } from "@/components/admin/map-video-editor";
-import { MenuBannerEditor } from "@/components/admin/menu-banner-editor";
 import { RecycleListingsEditor } from "@/components/admin/recycle-listings-editor";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -35,8 +35,7 @@ async function parseJsonResponse<T = Record<string, unknown>>(res: Response): Pr
 }
 
 export function SiteContentManager() {
-  const [activeTab, setActiveTab] = useState<"brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about">("brand");
-  const [popularProducts, setPopularProducts] = useState<{ id: string; name: string; purchaseCount: number }[]>([]);
+  const [activeTab, setActiveTab] = useState<"brand" | "home" | "featured" | "services" | "recycle" | "about">("brand");
   const [aboutFallback, setAboutFallback] = useState(false);
 
   const [pageTitle, setPageTitle] = useState("");
@@ -57,15 +56,7 @@ export function SiteContentManager() {
 
   const loadContent = async () => {
     try {
-      const [homeRes, aboutRes] = await Promise.all([
-        fetch("/api/admin/content/home"),
-        fetch("/api/admin/content/about"),
-      ]);
-
-      const homeData = await parseJsonResponse<{
-        popularProducts?: { id: string; name: string; purchaseCount: number }[];
-        error?: string;
-      }>(homeRes);
+      const aboutRes = await fetch("/api/admin/content/about");
       const aboutData = await parseJsonResponse<{
         pageTitle?: string;
         pageSubtitle?: string;
@@ -81,11 +72,8 @@ export function SiteContentManager() {
         error?: string;
       }>(aboutRes);
 
-      if (!homeRes.ok) throw new Error(homeData.error ?? "讀取首頁內容失敗");
       if (!aboutRes.ok) throw new Error(aboutData.error ?? "讀取關於我們失敗");
       setError(null);
-
-      setPopularProducts(homeData.popularProducts ?? []);
 
       setPageTitle(aboutData.pageTitle ?? "");
       setPageSubtitle(aboutData.pageSubtitle ?? "");
@@ -152,7 +140,6 @@ export function SiteContentManager() {
           {[
             ["brand", "品牌"],
             ["home", "首頁 Banner"],
-            ["menu", "商品選單"],
             ["featured", "熱門商品"],
             ["services", "首頁服務卡"],
             ["recycle", "單卡回收"],
@@ -162,7 +149,7 @@ export function SiteContentManager() {
               key={key}
               type="button"
               onClick={() =>
-                setActiveTab(key as "brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about")
+                setActiveTab(key as "brand" | "home" | "featured" | "services" | "recycle" | "about")
               }
               className={cn(
                 "border-b-2 px-4 py-2 text-sm transition",
@@ -204,31 +191,9 @@ export function SiteContentManager() {
 
       {activeTab === "brand" && <BrandEditor />}
 
-      {activeTab === "menu" && <MenuBannerEditor />}
-
       {activeTab === "home" && <HomeBannerEditor />}
 
-      {activeTab === "featured" && (
-        <div className="space-y-4">
-          <p className="rounded-md border border-blue-400/30 bg-blue-500/10 p-3 text-sm text-blue-100">
-            熱門商品暫時不顯示缺貨，並按已完成購買件數（已付款、已出貨或已完成訂單）排前 4。手動名單不會改前台。
-          </p>
-          {popularProducts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">目前沒有有貨商品。</p>
-          ) : (
-            <ol className="space-y-2">
-              {popularProducts.map((product, index) => (
-                <li key={product.id} className="flex items-center justify-between rounded-lg border border-border p-3 text-sm">
-                  <span>
-                    {index + 1}. {product.name}
-                  </span>
-                  <span className="text-muted-foreground">已完成購買 {product.purchaseCount} 件</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+      {activeTab === "featured" && <HomeFeaturedEditor />}
 
       {activeTab === "services" && <HomeServicesEditor />}
       {activeTab === "recycle" && <RecycleListingsEditor />}

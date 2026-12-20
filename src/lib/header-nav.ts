@@ -1,13 +1,15 @@
 import { LATEST_LISTING_HREF } from "@/lib/constants";
 import { EVENT_NEWS_HREF, EVENT_NEWS_LABEL } from "@/lib/event-news";
-import { POKEMON_TYPE_LINKS, visiblePokemonTypeLinks } from "@/lib/storefront-game-lines";
+import { isSupportedCatalogGame } from "@/lib/games";
+import { ALL_PRODUCTS_HREF, ALL_PRODUCTS_LABEL, gameTypeLinks } from "@/lib/storefront-game-lines";
 import {
-  isStorefrontOptionHidden,
-  type StorefrontVisibilityRow,
-} from "@/lib/storefront-visibility";
-
-export const HEADER_POKEMON_HREF = "/products?game=pokemon";
-export const HEADER_RIFTBOUND_HREF = "/products?game=league";
+  defaultStorefrontGames,
+  gameThemeHref,
+  pinnedGameThemes,
+  shopGameThemes,
+  type StorefrontGameTheme,
+} from "@/lib/storefront-games";
+import type { StorefrontVisibilityRow } from "@/lib/storefront-visibility";
 
 export interface HeaderNavLink {
   label: string;
@@ -18,26 +20,15 @@ export interface HeaderNavItem {
   id: string;
   label: string;
   href?: string;
+  /** Game theme slug this column opens. */
+  game?: string;
   /** Existing catalog line with no products. The products page already shows 敬請期待. */
   comingSoon?: boolean;
   children?: readonly HeaderNavLink[];
 }
 
-/** Storefront header only. POS still uses NAV_ITEMS. */
-export const HEADER_NAV: readonly HeaderNavItem[] = [
-  {
-    id: "pokemon",
-    label: "寶可夢",
-    href: HEADER_POKEMON_HREF,
-    children: POKEMON_TYPE_LINKS.map((link) => ({ label: link.label, href: link.href })),
-  },
-  {
-    id: "riftbound",
-    label: "符文戰場",
-    href: HEADER_RIFTBOUND_HREF,
-    comingSoon: true,
-  },
-  { id: "products", label: "商品", href: "/products" },
+/** Columns after the pinned game themes and 商品. POS still uses NAV_ITEMS. */
+export const HEADER_NAV_TAIL: readonly HeaderNavItem[] = [
   { id: "latest", label: "最新預訂", href: LATEST_LISTING_HREF },
   { id: "membership", label: "會員計劃", href: "/membership" },
   { id: "events", label: EVENT_NEWS_LABEL, href: EVENT_NEWS_HREF },
@@ -53,33 +44,65 @@ export const HEADER_NAV: readonly HeaderNavItem[] = [
   },
 ];
 
-/** Header game and product-type links follow the same inactive rows as the filter column. */
-export function visibleHeaderNav(visibility?: {
-  games?: StorefrontVisibilityRow[] | null;
+function gameNavItem(
+  game: StorefrontGameTheme,
+  productTypes?: StorefrontVisibilityRow[] | null,
+): HeaderNavItem {
+  const children = game.showTypeLinks
+    ? gameTypeLinks(game.slug, productTypes).map((link) => ({ label: link.label, href: link.href }))
+    : [];
+  return {
+    id: `game-${game.slug}`,
+    label: game.label,
+    href: gameThemeHref(game),
+    game: game.slug,
+    ...(isSupportedCatalogGame(game.slug) ? {} : { comingSoon: true }),
+    ...(children.length > 0 ? { children } : {}),
+  };
+}
+
+/**
+ * Pinned game themes, then 商品, then the fixed columns. Visible themes that
+ * are not pinned become 商品's dropdown; with none, 商品 is a plain link.
+ */
+export function visibleHeaderNav(input?: {
+  games?: readonly StorefrontGameTheme[] | null;
   productTypes?: StorefrontVisibilityRow[] | null;
 }): HeaderNavItem[] {
-  return HEADER_NAV.flatMap((item) => {
-    if (item.id === "pokemon" && isStorefrontOptionHidden(visibility?.games, "pokemon")) return [];
-    if (item.id === "riftbound" && isStorefrontOptionHidden(visibility?.games, "league")) return [];
-    if (item.id !== "pokemon") return [item];
-    const children = visiblePokemonTypeLinks(visibility?.productTypes).map((link) => ({
-      label: link.label,
-      href: link.href,
-    }));
-    return [{ ...item, children }];
-  });
+  const games = input?.games ?? defaultStorefrontGames();
+  const shop = shopGameThemes(games);
+  const products: HeaderNavItem = {
+    id: "products",
+    label: "商品",
+    href: ALL_PRODUCTS_HREF,
+    ...(shop.length > 0
+      ? {
+          children: [
+            { label: ALL_PRODUCTS_LABEL, href: ALL_PRODUCTS_HREF },
+            ...shop.map((game) => ({ label: game.label, href: gameThemeHref(game) })),
+          ],
+        }
+      : {}),
+  };
+  return [
+    ...pinnedGameThemes(games).map((game) => gameNavItem(game, input?.productTypes)),
+    products,
+    ...HEADER_NAV_TAIL,
+  ];
 }
 
 export function headerNavItemCurrent(
   item: HeaderNavItem,
   input: { pathname: string; game: string; latest: boolean },
 ): boolean {
-  if (item.id === "pokemon") return input.pathname === "/products" && input.game === "pokemon";
-  if (item.id === "riftbound") return input.pathname === "/products" && input.game === "league";
+  if (item.game) return input.pathname === "/products" && input.game === item.game;
   if (item.id === "latest") return input.latest && input.pathname === "/products";
   if (item.id === "products") {
-    return input.pathname === "/products" && !input.game && !input.latest;
+    if (input.pathname !== "/products" || input.latest) return false;
+    if (!input.game) return true;
+    return (item.children ?? []).some((child) => child.href === `/products?game=${input.game}`);
   }
-  if (item.id === "membership") return input.pathname === "/membership";  if (item.children) return item.children.some((child) => child.href === input.pathname);
+  if (item.id === "membership") return input.pathname === "/membership";
+  if (item.children) return item.children.some((child) => child.href === input.pathname);
   return item.href === input.pathname;
 }

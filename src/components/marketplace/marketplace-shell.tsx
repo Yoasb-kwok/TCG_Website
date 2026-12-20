@@ -21,7 +21,9 @@ import { SingleGroupList } from "@/components/marketplace/single-group-list";
 import { CatalogViewToggle, CategorySearch } from "@/components/marketplace/catalog-toolbar";
 import { homeContainer } from "@/components/home/home-layout";
 import type { ProductSort } from "@/lib/types";
-import { catalogGame } from "@/lib/games";
+import { catalogGame, isSupportedCatalogGame, type CatalogGame } from "@/lib/games";
+import { findGameTheme } from "@/lib/storefront-games";
+import { useStorefrontGames } from "@/providers/storefront-games-provider";
 import { productIsOutOfStock } from "@/lib/phase2/storefront-copy";
 import { groupStorefrontSingles, isSinglesListing } from "@/lib/single-groups";
 import { describeProductCategoryQuery } from "@/lib/storefront-categories";
@@ -84,6 +86,7 @@ export function MarketplaceShell({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const gameThemes = useStorefrontGames();
   const sortOptions = STOREFRONT_SORT_OPTIONS;
   const categoryKey = categoryFilterKey(searchParams);
   const routerQuery = searchParams.toString();
@@ -154,7 +157,15 @@ export function MarketplaceShell({
   const serverMatch = activeKey === initialKey ? { key: initialKey, data: initialData } : null;
   const shown = frameShown ?? catalogForRequest(serverMatch ?? result, activeKey);
   const catalogReady = shown !== null;
-  const game = catalogGame(visibleParams.get("game"));
+  const theme = findGameTheme(gameThemes, visibleParams.get("game"));
+  const game: CatalogGame | null = theme
+    ? {
+        slug: theme.slug,
+        label: theme.label,
+        supported: isSupportedCatalogGame(theme.slug),
+        ...(theme.subtitle ? { secondary: theme.subtitle } : {}),
+      }
+    : catalogGame(visibleParams.get("game"));
   const comingSoon = Boolean(game && !game.supported);
 
   useLayoutEffect(() => {

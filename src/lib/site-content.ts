@@ -14,34 +14,16 @@ import {
 } from "@/lib/home-services";
 import { HOME_SHOWCASE_PRODUCTS } from "@/lib/home-showcase";
 import { isPlayableMapVideoUrl } from "@/lib/map-video";
-import { isInStockProduct } from "@/lib/popular-products";
+import {
+  featuredExcludedTypes,
+  HOME_FEATURED_LIMIT,
+  isInStockProduct,
+  mergeFeaturedProducts,
+  type FeaturedSource,
+} from "@/lib/popular-products";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import { getStoreMapEmbedUrl } from "@/lib/store-maps";
 import type { ProductWithVariants } from "@/lib/types";
-
-export interface MenuBannerItem {
-  image: string;
-  href: string;
-  title: string;
-  active: boolean;
-}
-
-export async function getMenuBanner(): Promise<MenuBannerItem> {
-  const empty: MenuBannerItem = { image: "", href: "/products", title: "", active: true };
-  if (!isDatabaseConfigured()) return empty;
-  try {
-    const row = await getPrisma().menuBanner.findUnique({ where: { id: "default" } });
-    if (!row) return empty;
-    return {
-      image: row.imageUrl,
-      href: row.href || "/products",
-      title: row.title,
-      active: row.active,
-    };
-  } catch {
-    return empty;
-  }
-}
 
 export type { HomeBannerItem, HomeHeroLayout } from "@/lib/home-hero";
 
@@ -102,7 +84,7 @@ export interface HomeContent {
   featuredProducts: ProductWithVariants[];
   /** True when banner or featured data comes from defaults, not CMS rows */
   fallback: boolean;
-  /** True when featured section uses auto-picked products (no CMS selection) */
+  /** True when every featured slot comes from the sales ranking (no manual pick shown) */
   featuredAuto: boolean;
 }
 
@@ -145,27 +127,52 @@ export interface PopularProductSummary {
   purchaseCount: number;
 }
 
+export interface HomeFeaturedItem {
+  product: ProductWithVariants;
+  source: FeaturedSource;
+  purchaseCount: number;
+}
+
+/** Product type values that can never be 熱門商品 (飲品／零食). */
+export async function loadFeaturedExcludedTypes(): Promise<string[]> {
+  if (!isDatabaseConfigured()) return featuredExcludedTypes();
+  try {
+    const options = await getPrisma().taxonomyOption.findMany({
+      where: { kind: "PRODUCT_TYPE" },
+      select: { value: true, label: true },
+    });
+    return featuredExcludedTypes(options);
+  } catch {
+    return featuredExcludedTypes();
+  }
+}
+
 /**
- * In-stock products only, ranked by units on paid, shipped, or completed orders.
- * Manual homepage picks are not used while this temporary ranking is in place.
+ * In-stock products, excluding 飲品／零食, ranked by units on paid, shipped, or completed orders.
  */
-export async function loadPopularProducts(): Promise<{
+export async function loadPopularProducts(
+  limit = HOME_FEATURED_LIMIT,
+  excludedTypes?: string[],
+): Promise<{
   products: ProductWithVariants[];
   summaries: PopularProductSummary[];
 }> {
-  if (!isDatabaseConfigured()) {
+  const showcase = () => {
+    const products = inStockShowcase.slice(0, limit);
     return {
-      products: inStockShowcase,
-      summaries: inStockShowcase.map((product) => ({
+      products,
+      summaries: products.map((product) => ({
         id: product.id,
         name: product.name,
         purchaseCount: 0,
       })),
     };
-  }
+  };
+  if (!isDatabaseConfigured()) return showcase();
 
   try {
     const prisma = getPrisma();
+    const excluded = excludedTypes ?? (await loadFeaturedExcludedTypes());
     const rows = await prisma.$queryRaw<Array<{ id: string; purchase_count: number }>>`
       SELECT p.id,
              COALESCE(
@@ -186,9 +193,10 @@ export async function loadPopularProducts(): Promise<{
         SELECT 1 FROM "ProductVariant" s
         WHERE s."productId" = p.id AND s.stock > 0
       )
+        AND NOT (p.type = ANY(${excluded}::text[]))
       GROUP BY p.id, p."createdAt"
       ORDER BY purchase_count DESC, p."createdAt" DESC
-      LIMIT 4
+      LIMIT ${limit}
     `;
     const ids = rows.map((row) => row.id);
     if (!ids.length) return { products: [], summaries: [] };
@@ -211,15 +219,36 @@ export async function loadPopularProducts(): Promise<{
       })),
     };
   } catch {
-    return {
-      products: inStockShowcase,
-      summaries: inStockShowcase.map((product) => ({
-        id: product.id,
-        name: product.name,
-        purchaseCount: 0,
-      })),
-    };
+    return showcase();
   }
+}
+
+/**
+ * Homepage 熱門商品: the merchant's picks from HomeFeaturedProduct in their saved order,
+ * then the sales ranking for any slots left. No picks means the sales ranking alone.
+ */
+export async function loadHomeFeatured(): Promise<HomeFeaturedItem[]> {
+  const excluded = await loadFeaturedExcludedTypes();
+  let manual: ProductWithVariants[] = [];
+  if (isDatabaseConfigured()) {
+    try {
+      const rows = await getPrisma().homeFeaturedProduct.findMany({
+        orderBy: { sortIndex: "asc" },
+        include: { product: { include: productInclude } },
+      });
+      manual = rows
+        .map((row) => row.product as ProductWithVariants)
+        .filter((product) => !excluded.includes(product.type));
+    } catch {
+      manual = [];
+    }
+  }
+  const popular = await loadPopularProducts(HOME_FEATURED_LIMIT + manual.length, excluded);
+  const counts = new Map(popular.summaries.map((row) => [row.id, row.purchaseCount]));
+  return mergeFeaturedProducts(manual, popular.products).map((row) => ({
+    ...row,
+    purchaseCount: counts.get(row.product.id) ?? 0,
+  }));
 }
 
 export async function getHomeServices(): Promise<HomeServiceCardContent[]> {
@@ -324,14 +353,16 @@ function normalizeMapEmbedUrl(raw: string | null | undefined): string {
 
 export async function getHomeContent(): Promise<HomeContent> {
   const defaultBanners = getDefaultHomeBanners();
-  const popular = await loadPopularProducts();
+  const featured = await loadHomeFeatured();
+  const featuredProducts = featured.map((row) => row.product);
+  const featuredAuto = featured.every((row) => row.source === "auto");
 
   const fallback: HomeContent = {
     banners: defaultBanners,
     hero: resolveHeroLayout(defaultBanners),
-    featuredProducts: popular.products,
+    featuredProducts,
     fallback: true,
-    featuredAuto: true,
+    featuredAuto,
   };
 
   if (!isDatabaseConfigured()) return fallback;
@@ -351,9 +382,9 @@ export async function getHomeContent(): Promise<HomeContent> {
     return {
       banners,
       hero: resolveHeroLayout(usingDefaultBanners ? defaultBanners : rows),
-      featuredProducts: popular.products,
+      featuredProducts,
       fallback: usingDefaultBanners,
-      featuredAuto: true,
+      featuredAuto,
     };
   } catch {
     return fallback;

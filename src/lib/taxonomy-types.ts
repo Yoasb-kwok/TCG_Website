@@ -92,8 +92,9 @@ export const ALL_TAXONOMY_KINDS: TaxonomyKind[] = [
 ];
 
 /**
- * Tabs shown in 標籤管理. 類型, 語言, 排序 and 有現貨 rows stay in the database,
- * but the storefront always shows sorting and 有現貨, and languages go under 遊戲.
+ * Tabs shown in 標籤管理. 類型, 語言, 排序, 有現貨 and 遊戲 rows stay in the database,
+ * but the storefront always shows sorting and 有現貨, languages go under 遊戲, and
+ * game themes are managed on 遊戲主題 (/admin/games).
  */
 export const ADMIN_TAXONOMY_TABS: TaxonomyKind[] = [
   "SET_CODE",
@@ -101,5 +102,4 @@ export const ADMIN_TAXONOMY_TABS: TaxonomyKind[] = [
   "CARD_NUMBER",
   "POKEMON_ATTRIBUTE",
   "PRODUCT_TYPE",
-  "GAME",
 ];
