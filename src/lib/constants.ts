@@ -102,7 +102,8 @@ export const HERO_BANNERS = [
     subtitle: "波導探求者 12月4日（五）發售！",
     image: "/banners/covers/01-wave-lucario.webp",
     href: LATEST_LISTING_HREF,
-    gradient: "",
+    slot: "hero",
+    showOverlay: false,
   },
   {
     id: "cover-singles",
@@ -110,7 +111,8 @@ export const HERO_BANNERS = [
     subtitle: "",
     image: "/banners/covers/02-singles.webp",
     href: "",
-    gradient: "",
+    slot: "tile_1",
+    showOverlay: false,
   },
   {
     id: "cover-preorder",
@@ -118,7 +120,8 @@ export const HERO_BANNERS = [
     subtitle: "",
     image: "/banners/covers/03-preorder.webp",
     href: LATEST_LISTING_HREF,
-    gradient: "",
+    slot: "tile_2",
+    showOverlay: false,
   },
   {
     id: "cover-accessories",
@@ -126,7 +129,8 @@ export const HERO_BANNERS = [
     subtitle: "",
     image: "/banners/covers/04-accessories.webp",
     href: "/products?game=pokemon&type=ACCESSORY",
-    gradient: "",
+    slot: "tile_3",
+    showOverlay: false,
   },
   {
     id: "cover-store",
@@ -134,6 +138,7 @@ export const HERO_BANNERS = [
     subtitle: "",
     image: "/banners/covers/05-store.webp",
     href: "",
-    gradient: "",
+    slot: "hero",
+    showOverlay: false,
   },
 ] as const;

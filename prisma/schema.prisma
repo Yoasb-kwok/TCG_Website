@@ -191,6 +191,7 @@ model HomeBanner {
   subtitle  String
   imageUrl  String
   href      String
+  /// Slot layout JSON, e.g. {"slot":"tile_1","showOverlay":false}. See src/lib/home-hero.ts.
   gradient  String
   sortIndex Int      @default(0)
   active    Boolean  @default(true)

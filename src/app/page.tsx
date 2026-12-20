@@ -12,7 +12,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <HomeHero banners={homeContent.banners} />
+      <HomeHero layout={homeContent.hero} />
 
       <section className={`${homeContainer} flex flex-col gap-8 pt-16 pb-8`}>
         <div className="flex items-center gap-[24px]">

@@ -1,6 +1,13 @@
 import { ABOUT_CONTACT_BODY, resolveAboutContactBody } from "@/lib/about-contact";
-import { HERO_BANNERS, SHOW_STORE_ADDRESS, SITE_BRAND, STORE } from "@/lib/constants";
-import { isLegacyHomeBanner } from "@/lib/home-hero";
+import { SHOW_STORE_ADDRESS, SITE_BRAND, STORE } from "@/lib/constants";
+import {
+  bannerLayoutFromRow,
+  defaultHomeBanners,
+  isLegacyHomeBanner,
+  resolveHeroLayout,
+  type HomeBannerItem,
+  type HomeHeroLayout,
+} from "@/lib/home-hero";
 import {
   resolveHomeServices,
   type HomeServiceCardContent,
@@ -36,16 +43,7 @@ export async function getMenuBanner(): Promise<MenuBannerItem> {
   }
 }
 
-export interface HomeBannerItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  image: string;
-  href: string;
-  gradient: string;
-  active?: boolean;
-  sortIndex?: number;
-}
+export type { HomeBannerItem, HomeHeroLayout } from "@/lib/home-hero";
 
 export interface AboutSectionItem {
   id: string;
@@ -98,7 +96,9 @@ export const DEFAULT_ABOUT_CONTENT: AboutContent = {
 };
 
 export interface HomeContent {
+  /** Active banners only. */
   banners: HomeBannerItem[];
+  hero: HomeHeroLayout;
   featuredProducts: ProductWithVariants[];
   /** True when banner or featured data comes from defaults, not CMS rows */
   fallback: boolean;
@@ -107,12 +107,29 @@ export interface HomeContent {
 }
 
 export function getDefaultHomeBanners(): HomeBannerItem[] {
-  return HERO_BANNERS.map((banner, index) => ({
-    ...banner,
-    image: banner.image,
-    sortIndex: index,
-    active: true,
-  }));
+  return defaultHomeBanners();
+}
+
+export function homeBannerFromRow(row: {
+  id: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string;
+  href: string;
+  gradient: string;
+  active: boolean;
+  sortIndex: number;
+}): HomeBannerItem {
+  return {
+    id: row.id,
+    title: row.title,
+    subtitle: row.subtitle,
+    image: row.imageUrl,
+    href: row.href,
+    ...bannerLayoutFromRow(row),
+    active: row.active,
+    sortIndex: row.sortIndex,
+  };
 }
 
 const productInclude = {
@@ -311,6 +328,7 @@ export async function getHomeContent(): Promise<HomeContent> {
 
   const fallback: HomeContent = {
     banners: defaultBanners,
+    hero: resolveHeroLayout(defaultBanners),
     featuredProducts: popular.products,
     fallback: true,
     featuredAuto: true,
@@ -321,28 +339,18 @@ export async function getHomeContent(): Promise<HomeContent> {
   try {
     const prisma = getPrisma();
     const bannerRows = await prisma.homeBanner.findMany({
-      where: { active: true },
       orderBy: [{ sortIndex: "asc" }, { createdAt: "asc" }],
     });
+    const rows = bannerRows.map(homeBannerFromRow);
+    const activeRows = rows.filter((item) => item.active);
 
     const usingDefaultBanners =
-      bannerRows.length === 0 ||
-      bannerRows.every((item) => isLegacyHomeBanner({ title: item.title, image: item.imageUrl }));
-    const banners: HomeBannerItem[] = usingDefaultBanners
-      ? defaultBanners
-      : bannerRows.map((item) => ({
-          id: item.id,
-          title: item.title,
-          subtitle: item.subtitle,
-          image: item.imageUrl,
-          href: item.href,
-          gradient: item.gradient,
-          active: item.active,
-          sortIndex: item.sortIndex,
-        }));
+      activeRows.length === 0 || activeRows.every((item) => isLegacyHomeBanner(item));
+    const banners = usingDefaultBanners ? defaultBanners : activeRows;
 
     return {
       banners,
+      hero: resolveHeroLayout(usingDefaultBanners ? defaultBanners : rows),
       featuredProducts: popular.products,
       fallback: usingDefaultBanners,
       featuredAuto: true,

@@ -1,46 +1,24 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { BrandEditor } from "@/components/admin/brand-editor";
+import { HomeBannerEditor } from "@/components/admin/home-banner-editor";
 import { HomeServicesEditor } from "@/components/admin/home-services-editor";
 import { MapVideoEditor } from "@/components/admin/map-video-editor";
 import { MenuBannerEditor } from "@/components/admin/menu-banner-editor";
 import { RecycleListingsEditor } from "@/components/admin/recycle-listings-editor";
-import { BUILTIN_HERO_ARTWORK, heroUsesBuiltinArtwork } from "@/lib/home-hero";
-import { readUploadResponse } from "@/lib/image-upload";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-
-interface BannerFormItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  image: string;
-  href: string;
-  gradient: string;
-  active: boolean;
-}
 
 interface SectionFormItem {
   id: string;
   title: string;
   body: string;
 }
-
-const EMPTY_BANNER: BannerFormItem = {
-  id: "",
-  title: "",
-  subtitle: "",
-  image: "",
-  href: "/products",
-  gradient: "",
-  active: true,
-};
 
 async function parseJsonResponse<T = Record<string, unknown>>(res: Response): Promise<T> {
   const text = await res.text();
@@ -58,12 +36,8 @@ async function parseJsonResponse<T = Record<string, unknown>>(res: Response): Pr
 
 export function SiteContentManager() {
   const [activeTab, setActiveTab] = useState<"brand" | "home" | "menu" | "featured" | "services" | "recycle" | "about">("brand");
-  const [banners, setBanners] = useState<BannerFormItem[]>([]);
-  const [featuredProductIds, setFeaturedProductIds] = useState<string[]>([]);
   const [popularProducts, setPopularProducts] = useState<{ id: string; name: string; purchaseCount: number }[]>([]);
-  const [bannersUsingDefaults, setBannersUsingDefaults] = useState(false);
   const [aboutFallback, setAboutFallback] = useState(false);
-  const bannerFileInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const [pageTitle, setPageTitle] = useState("");
   const [pageSubtitle, setPageSubtitle] = useState("");
@@ -89,11 +63,7 @@ export function SiteContentManager() {
       ]);
 
       const homeData = await parseJsonResponse<{
-        banners?: BannerFormItem[];
-        featuredProductIds?: string[];
         popularProducts?: { id: string; name: string; purchaseCount: number }[];
-        bannersUsingDefaults?: boolean;
-        fallback?: boolean;
         error?: string;
       }>(homeRes);
       const aboutData = await parseJsonResponse<{
@@ -115,10 +85,7 @@ export function SiteContentManager() {
       if (!aboutRes.ok) throw new Error(aboutData.error ?? "讀取關於我們失敗");
       setError(null);
 
-      setBanners((homeData.banners ?? []).map((item: BannerFormItem) => ({ ...item })));
-      setFeaturedProductIds(homeData.featuredProductIds ?? []);
       setPopularProducts(homeData.popularProducts ?? []);
-      setBannersUsingDefaults(Boolean(homeData.bannersUsingDefaults ?? homeData.fallback));
 
       setPageTitle(aboutData.pageTitle ?? "");
       setPageSubtitle(aboutData.pageSubtitle ?? "");
@@ -143,57 +110,6 @@ export function SiteContentManager() {
       await loadContent();
     })();
   }, []);
-
-  const moveItem = <T,>(list: T[], index: number, direction: -1 | 1): T[] => {
-    const target = index + direction;
-    if (target < 0 || target >= list.length) return list;
-    const clone = [...list];
-    const [item] = clone.splice(index, 1);
-    clone.splice(target, 0, item);
-    return clone;
-  };
-
-  const uploadBannerImage = async (file: File, index: number) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("folder", "banners");
-    const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-    const data = await readUploadResponse(res);
-    if ("error" in data) throw new Error(data.error);
-    setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: data.url } : item)));
-  };
-
-  const saveHome = async () => {
-    setSaving(true);
-    setMessage(null);
-    setError(null);
-    try {
-      const payload = {
-        banners: banners.map((item) => ({
-          title: item.title,
-          subtitle: item.subtitle,
-          image: item.image.trim() || BUILTIN_HERO_ARTWORK,
-          href: item.href,
-          gradient: item.gradient,
-          active: item.active,
-        })),
-        featuredProductIds,
-      };
-      const res = await fetch("/api/admin/content/home", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await parseJsonResponse<{ error?: string }>(res);
-      if (!res.ok) throw new Error(data.error ?? "儲存首頁內容失敗");
-      setMessage("首頁內容已更新");
-      await loadContent();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "儲存失敗");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const saveAbout = async () => {
     setSaving(true);
@@ -277,11 +193,6 @@ export function SiteContentManager() {
         </div>
       </div>
 
-      {bannersUsingDefaults && activeTab === "home" && (
-        <p className="rounded-md border border-amber-700/40 bg-amber-100 p-3 text-sm font-medium text-amber-950 dark:border-amber-300/40 dark:bg-amber-500/20 dark:text-amber-50">
-          Banner 尚未儲存至資料庫，前台目前顯示預設內容。編輯後按「儲存首頁內容」即可同步。
-        </p>
-      )}
       {aboutFallback && activeTab === "about" && (
         <p className="rounded-md border border-amber-700/40 bg-amber-100 p-3 text-sm font-medium text-amber-950 dark:border-amber-300/40 dark:bg-amber-500/20 dark:text-amber-50">
           關於我們尚未儲存至資料庫，前台顯示預設文案。編輯後按「儲存關於我們」即可同步。
@@ -295,104 +206,7 @@ export function SiteContentManager() {
 
       {activeTab === "menu" && <MenuBannerEditor />}
 
-      {activeTab === "home" && (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            前台封面左方輪播兩張（波導探求者、店內剪影），右方直排三張（單卡、新品預訂、週邊）。圖按原比例顯示，不再另外疊上標題。資料庫若仍是舊的預設 Banner，前台也會改顯示這五張。上傳自己的圖片並儲存後，才會改為該組橫幅。
-          </p>
-          {banners.map((banner, index) => (
-            <div key={`${banner.id || "new"}-${index}`} className="rounded-lg border border-border p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-sm font-medium text-foreground">Banner #{index + 1}</p>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => setBanners((prev) => moveItem(prev, index, -1))}>上移</Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setBanners((prev) => moveItem(prev, index, 1))}>下移</Button>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setBanners((prev) => prev.filter((_, i) => i !== index))}>
-                    <Trash2 className="mr-1 h-4 w-4" /> 刪除
-                  </Button>
-                </div>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <Input value={banner.title} onValueChange={(v) => setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, title: v } : item)))} placeholder="標題" />
-                <Input value={banner.subtitle} onValueChange={(v) => setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, subtitle: v } : item)))} placeholder="副標題" />
-                <Input
-                  value={banner.image === BUILTIN_HERO_ARTWORK ? "" : banner.image}
-                  onValueChange={(v) => setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: v } : item)))}
-                  placeholder="橫幅圖片網址，留空可按下方改回預設卡圖"
-                  className="md:col-span-2"
-                />
-                <div className="md:col-span-2 flex flex-wrap items-center gap-3">
-                  <input
-                    ref={(el) => {
-                      bannerFileInputRefs.current[index] = el;
-                    }}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        await uploadBannerImage(file, index);
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : "上傳失敗");
-                      } finally {
-                        e.currentTarget.value = "";
-                      }
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => bannerFileInputRefs.current[index]?.click()}
-                  >
-                    <Upload className="mr-1 h-4 w-4" />
-                    上傳圖片
-                  </Button>
-                  <div className="flex items-center gap-2">
-                    <Checkbox
-                      checked={banner.active}
-                      onCheckedChange={(checked) =>
-                        setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, active: Boolean(checked) } : item)))
-                      }
-                    />
-                    <span className="text-sm">啟用</span>
-                  </div>
-                </div>
-                {banner.image && !heroUsesBuiltinArtwork(banner) && (
-                  <div className="relative h-24 w-64 overflow-hidden rounded border border-border">
-                    <Image src={banner.image} alt={banner.title || "banner"} fill className="object-cover" unoptimized />
-                  </div>
-                )}
-                {heroUsesBuiltinArtwork(banner) && (
-                  <p className="text-sm text-muted-foreground md:col-span-2">橫幅顯示預設 151 卡圖組合。</p>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setBanners((prev) => prev.map((item, i) => (i === index ? { ...item, image: BUILTIN_HERO_ARTWORK } : item)))
-                  }
-                >
-                  橫幅改回預設 151 卡圖
-                </Button>
-              </div>
-            </div>
-          ))}
-
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={() => setBanners((prev) => [...prev, { ...EMPTY_BANNER }])}>
-              <Plus className="mr-1 h-4 w-4" /> 新增 Banner
-            </Button>
-            <Button type="button" onClick={() => void saveHome()} disabled={saving}>
-              儲存首頁內容
-            </Button>
-          </div>
-        </div>
-      )}
+      {activeTab === "home" && <HomeBannerEditor />}
 
       {activeTab === "featured" && (
         <div className="space-y-4">

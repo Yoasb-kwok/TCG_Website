@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { HERO_BANNERS } from "../src/lib/constants";
+import { encodeBannerLayout } from "../src/lib/home-hero";
 import { DEFAULT_ABOUT_CONTENT } from "../src/lib/site-content";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -23,7 +24,7 @@ async function seedBanners() {
       subtitle: banner.subtitle,
       imageUrl: banner.image,
       href: banner.href,
-      gradient: banner.gradient,
+      gradient: encodeBannerLayout(banner),
       active: true,
       sortIndex: index,
     })),

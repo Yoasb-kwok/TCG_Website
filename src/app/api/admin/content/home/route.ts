@@ -2,17 +2,10 @@ import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth-server";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
+import { parseHomeBannersInput } from "@/lib/home-banner-input";
+import { encodeBannerLayout } from "@/lib/home-hero";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
-import { getDefaultHomeBanners, loadPopularProducts } from "@/lib/site-content";
-
-interface HomeBannerInput {
-  title: string;
-  subtitle: string;
-  image: string;
-  href: string;
-  gradient: string;
-  active: boolean;
-}
+import { getDefaultHomeBanners, homeBannerFromRow, loadPopularProducts } from "@/lib/site-content";
 
 export async function GET() {
   const authCheck = await requireAdmin();
@@ -70,18 +63,7 @@ export async function GET() {
   const popular = await loadPopularProducts();
 
   return NextResponse.json({
-    banners: banners.length
-      ? banners.map((item) => ({
-          id: item.id,
-          title: item.title,
-          subtitle: item.subtitle,
-          image: item.imageUrl,
-          href: item.href,
-          gradient: item.gradient,
-          active: item.active,
-          sortIndex: item.sortIndex,
-        }))
-      : defaultBanners,
+    banners: banners.length ? banners.map(homeBannerFromRow) : defaultBanners,
     featuredProductIds: featured.map((row) => row.productId),
     featuredProducts: featured.map((row) => row.product),
     featuredAuto,
@@ -100,24 +82,27 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "請先設定 DATABASE_URL" }, { status: 503 });
   }
 
-  const body = (await request.json()) as {
-    banners?: HomeBannerInput[];
-    featuredProductIds?: string[];
-  };
+  let body: { banners?: unknown; featuredProductIds?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: "請求格式錯誤" }, { status: 400 });
+  }
 
-  const banners = Array.isArray(body.banners) ? body.banners : [];
+  const parsedBanners = parseHomeBannersInput(body.banners);
+  if (!parsedBanners.ok) {
+    return NextResponse.json({ error: parsedBanners.error }, { status: 400 });
+  }
+  const banners = parsedBanners.banners;
+
+  // The banner editor saves on its own; leave featured picks alone unless they are sent.
+  const updateFeatured = Array.isArray(body.featuredProductIds);
   const featuredProductIds = Array.isArray(body.featuredProductIds)
     ? body.featuredProductIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
     : [];
 
   if (featuredProductIds.length > 8) {
     return NextResponse.json({ error: "熱門商品最多 8 筆" }, { status: 400 });
-  }
-
-  for (const banner of banners) {
-    if (!banner.title?.trim() || !banner.image?.trim()) {
-      return NextResponse.json({ error: "Banner 欄位不完整（標題、圖片為必填）" }, { status: 400 });
-    }
   }
 
   const prisma = getPrisma();
@@ -132,22 +117,20 @@ export async function PUT(request: NextRequest) {
 
   await prisma.$transaction(async (tx) => {
     await tx.homeBanner.deleteMany();
+    await tx.homeBanner.createMany({
+      data: banners.map((banner, index) => ({
+        title: banner.title,
+        subtitle: banner.subtitle,
+        imageUrl: banner.image,
+        href: banner.href,
+        gradient: encodeBannerLayout(banner),
+        active: banner.active,
+        sortIndex: index,
+      })),
+    });
+
+    if (!updateFeatured) return;
     await tx.homeFeaturedProduct.deleteMany();
-
-    if (banners.length) {
-      await tx.homeBanner.createMany({
-        data: banners.map((banner, index) => ({
-          title: banner.title.trim(),
-          subtitle: banner.subtitle?.trim() ?? "",
-          imageUrl: banner.image.trim(),
-          href: banner.href?.trim() || "/",
-          gradient: banner.gradient?.trim() ?? "",
-          active: Boolean(banner.active),
-          sortIndex: index,
-        })),
-      });
-    }
-
     if (featuredProductIds.length) {
       await tx.homeFeaturedProduct.createMany({
         data: featuredProductIds.map((productId, index) => ({
