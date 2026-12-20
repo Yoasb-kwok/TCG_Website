@@ -118,12 +118,12 @@ test("product values are added and invented card types are dropped", () => {
   );
 });
 
-test("標籤管理 shows only the six managed tabs", () => {
+test("標籤管理 shows only the five managed tabs; games live on 遊戲主題", () => {
   assert.deepEqual(
     ADMIN_TAXONOMY_TABS.map((kind) => TAXONOMY_KIND_META[kind].label),
-    ["系列編號", "稀有度", "卡號", "屬性", "商品類型", "遊戲"],
+    ["系列編號", "稀有度", "卡號", "屬性", "商品類型"],
   );
-  for (const removed of ["CARD_CATEGORY", "LANGUAGE", "SORT", "IN_STOCK"] as const) {
+  for (const removed of ["CARD_CATEGORY", "LANGUAGE", "SORT", "IN_STOCK", "GAME"] as const) {
     assert.equal(ADMIN_TAXONOMY_TABS.includes(removed), false);
   }
 });
