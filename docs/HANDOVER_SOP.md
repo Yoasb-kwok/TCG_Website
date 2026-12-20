@@ -237,9 +237,10 @@ Three sub-tabs:
 
 #### 熱門商品 (Featured products)
 
-- **Auto mode:** shows latest products (default)
-- **Manual mode:** pick specific product IDs to feature on homepage
-- Save after changes
+- Search and pick up to 4 products (any type except 飲品／零食), reorder with 上移／下移, remove, then 儲存熱門商品
+- Homepage shows the picks in order; sold-out picks are skipped
+- Empty slots are filled by in-stock products ranked by completed purchase quantity (paid, shipped, completed orders), excluding 飲品／零食
+- 清除全部 then save returns the section to 100% automatic sales ranking (default)
 
 #### 關於我們 (About page)
 
