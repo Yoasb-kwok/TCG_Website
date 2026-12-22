@@ -49,6 +49,53 @@ export function normalizeGameSlug(value: string): string {
   return value.trim().toLowerCase();
 }
 
+function asciiSlug(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+}
+
+function compactName(value: string): string {
+  return value.normalize("NFKC").toLowerCase().replace(/[\s\-_·・]+/g, "");
+}
+
+/**
+ * Code for a new game theme, so merchants never type one. A name matching a
+ * built-in line reuses its code (keeps the catalog link); otherwise the
+ * English name, then the label, then `game`, with -2, -3 … until unused.
+ */
+export function generateGameSlug(
+  label: string,
+  subtitle: string,
+  taken: Iterable<string>,
+): string {
+  const used = new Set([...taken].map(normalizeGameSlug));
+  const names = [label, subtitle].map(compactName).filter((name) => name.length >= 2);
+  const slugs = [label, subtitle].map(asciiSlug).filter(Boolean);
+  const builtIn = defaultStorefrontGames().find((game) => {
+    if (used.has(game.slug)) return false;
+    const known = [game.label, game.subtitle, game.slug].map(compactName).filter(Boolean);
+    return (
+      names.some((name) => known.some((row) => row === name || row.includes(name))) ||
+      slugs.some((slug) => slug === game.slug || slug.startsWith(`${game.slug}-`))
+    );
+  });
+  if (builtIn) return builtIn.slug;
+
+  const base = asciiSlug(subtitle) || asciiSlug(label) || "game";
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n += 1) {
+    const suffix = `-${n}`;
+    const candidate = `${base.slice(0, 40 - suffix.length).replace(/-+$/, "")}${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
