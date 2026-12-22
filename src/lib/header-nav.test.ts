@@ -32,6 +32,7 @@ describe("storefront header nav", () => {
       items.find((item) => item.id === "services")?.children?.map((child) => [child.label, child.href]),
       [
         ["單卡回收", "/recycle"],
+        ["店賽報名", "/tournaments"],
         ["關於我們", "/about"],
         ["送貨方式", "/shipping"],
         ["付款方式", "/payment"],
@@ -95,6 +96,12 @@ describe("storefront header nav", () => {
     assert.ok(events);
     assert.equal(headerNavItemCurrent(events, { pathname: "/events", game: "", latest: false }), true);
     assert.equal(headerNavItemCurrent(events, { pathname: "/products", game: "", latest: false }), false);
+  });
+
+  it("highlights 卡牌服務 on the public tournaments page", () => {
+    const services = visibleHeaderNav().find((item) => item.id === "services");
+    assert.ok(services);
+    assert.equal(headerNavItemCurrent(services, { pathname: "/tournaments", game: "", latest: false }), true);
   });
 
   it("marks a pinned game, or 商品 for a game in its dropdown", () => {
