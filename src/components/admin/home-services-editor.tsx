@@ -3,12 +3,14 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Upload } from "lucide-react";
+import { DestinationPicker, useStorefrontGameOptions } from "@/components/admin/destination-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { readUploadResponse } from "@/lib/image-upload";
 import { DEFAULT_HOME_SERVICES, type HomeServiceCardContent } from "@/lib/home-services";
 
 export function HomeServicesEditor() {
+  const games = useStorefrontGameOptions();
   const [services, setServices] = useState<HomeServiceCardContent[]>(
     DEFAULT_HOME_SERVICES.map((service) => ({ ...service })),
   );
@@ -84,18 +86,24 @@ export function HomeServicesEditor() {
               <Image src={service.imageUrl} alt="" fill unoptimized className="object-cover" sizes="180px" />
             ) : null}
           </div>
-          <div className="space-y-2">
-            <Input value={service.title} onValueChange={(title) => update(service.id, { title })} placeholder="標題" />
-            <textarea
-              value={service.body}
-              onChange={(event) => update(service.id, { body: event.target.value })}
-              rows={3}
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm"
-            />
-            <Input
+          <div className="space-y-3">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">標題</span>
+              <Input value={service.title} onValueChange={(title) => update(service.id, { title })} placeholder="標題" />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">內文</span>
+              <textarea
+                value={service.body}
+                onChange={(event) => update(service.id, { body: event.target.value })}
+                rows={3}
+                className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm"
+              />
+            </label>
+            <DestinationPicker
               value={service.href}
-              onValueChange={(href) => update(service.id, { href })}
-              placeholder="站內連結，例如 /products?type=SINGLE"
+              onChange={(href) => update(service.id, { href })}
+              games={games}
             />
             <div className="flex flex-wrap items-center gap-2">
               <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm">

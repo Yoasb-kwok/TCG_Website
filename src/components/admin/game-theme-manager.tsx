@@ -3,18 +3,20 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Eye, EyeOff, Pencil, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import { DestinationPicker } from "@/components/admin/destination-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   MAX_PINNED_GAMES,
   PINNED_LIMIT_MESSAGE,
-  gameThemeHref,
+  generateGameSlug,
   parseStorefrontGames,
   pinnedGameThemes,
   shopGameThemes,
   type StorefrontGameTheme,
 } from "@/lib/storefront-games";
+import { linkDestinationLabel } from "@/lib/link-destinations";
 import { cn } from "@/lib/utils";
 
 const EMPTY_DRAFT: StorefrontGameTheme = {
@@ -26,14 +28,6 @@ const EMPTY_DRAFT: StorefrontGameTheme = {
   pinned: false,
   showTypeLinks: false,
 };
-
-function suggestedSlug(label: string): string {
-  return label
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-}
 
 function PlacementBadge({ game }: { game: StorefrontGameTheme }) {
   const [text, tone] = !game.visible
@@ -157,7 +151,7 @@ export function GameThemeManager() {
   }
 
   function remove(game: StorefrontGameTheme) {
-    if (!window.confirm(`確定刪除遊戲主題「${game.label}」（代碼 ${game.slug}）？前台導覽列及「商品」選單會一併移除，商品資料不受影響。`)) {
+    if (!window.confirm(`確定刪除遊戲主題「${game.label}」？前台導覽列及「商品」選單會一併移除，商品資料不受影響。`)) {
       return;
     }
     void commit(
@@ -193,7 +187,9 @@ export function GameThemeManager() {
     event.preventDefault();
     const row: StorefrontGameTheme = {
       ...draft,
-      slug: (draft.slug || suggestedSlug(draft.label)).trim().toLowerCase(),
+      slug: editingSlug
+        ? draft.slug
+        : generateGameSlug(draft.label, draft.subtitle, games.map((game) => game.slug)),
       pinned: draft.pinned && draft.visible,
     };
     const wasPinned = editingSlug ? games.find((game) => game.slug === editingSlug)?.pinned : false;
@@ -290,27 +286,16 @@ export function GameThemeManager() {
               maxLength={60}
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="game-slug">代碼</Label>
-            <Input
-              id="game-slug"
-              value={draft.slug}
-              onChange={(event) => setDraft({ ...draft, slug: event.target.value })}
-              placeholder={suggestedSlug(draft.label) || "one-piece"}
-              maxLength={40}
-            />
-            <p className="text-xs text-muted-foreground">英文小寫、數字及「-」，用於網址 /products?game=代碼。留空會按英文名稱產生。</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="game-href">連結（選填）</Label>
-            <Input
-              id="game-href"
-              value={draft.href}
-              onChange={(event) => setDraft({ ...draft, href: event.target.value })}
-              placeholder={`/products?game=${draft.slug || suggestedSlug(draft.label) || "代碼"}`}
-            />
-            <p className="text-xs text-muted-foreground">站內路徑，以 / 開頭。留空即開啟這個遊戲的商品頁。</p>
-          </div>
+          <DestinationPicker
+            className="md:col-span-2"
+            label="點擊後前往（選填）"
+            value={draft.href}
+            onChange={(href) => setDraft({ ...draft, href })}
+            games={games}
+            excludeGames={editingSlug ? [editingSlug] : []}
+            emptyLabel="預設（自動前往此遊戲商品頁）"
+            hint="一般保持「預設」即可；只有想讓這個遊戲打開其他頁面時才需要更改。"
+          />
           <fieldset className="space-y-2 md:col-span-2">
             <legend className="sr-only">顯示設定</legend>
             <label className="flex items-center gap-2 text-sm">
@@ -367,7 +352,7 @@ export function GameThemeManager() {
             <tr>
               <th className="px-3 py-2">排序</th>
               <th className="px-3 py-2">遊戲</th>
-              <th className="px-3 py-2">代碼／連結</th>
+              <th className="px-3 py-2">點擊後前往</th>
               <th className="px-3 py-2">位置</th>
               <th className="px-3 py-2 text-right">操作</th>
             </tr>
@@ -410,8 +395,9 @@ export function GameThemeManager() {
                   {game.showTypeLinks ? <p className="text-xs text-muted-foreground">含商品類型下拉</p> : null}
                 </td>
                 <td className="px-3 py-2 text-xs text-muted-foreground">
-                  <p>{game.slug}</p>
-                  <p className="break-all">{gameThemeHref(game)}</p>
+                  <p className="break-all">
+                    {game.href ? linkDestinationLabel(game.href, games) : "此遊戲商品頁（預設）"}
+                  </p>
                 </td>
                 <td className="px-3 py-2">
                   <PlacementBadge game={game} />

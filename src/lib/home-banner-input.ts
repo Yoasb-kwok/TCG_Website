@@ -87,7 +87,7 @@ export function parseHomeBannersInput(
       return { ok: false, error: `${name}：圖片網址須為 / 開頭、http(s) 網址或上傳的圖片` };
     }
     if (!isSafeBannerHref(banner.href)) {
-      return { ok: false, error: `${name}：跳轉連結須為 / 開頭的站內路徑或 http(s) 網址` };
+      return { ok: false, error: `${name}：「點擊後前往」的外部網址須為完整網址，例如 https://example.com` };
     }
     if (banner.showOverlay && !banner.title) {
       return { ok: false, error: `${name}：顯示疊加文字時須填寫標題` };
