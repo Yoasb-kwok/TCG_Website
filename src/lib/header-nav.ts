@@ -37,6 +37,7 @@ export const HEADER_NAV_TAIL: readonly HeaderNavItem[] = [
     label: "卡牌服務",
     children: [
       { label: "單卡回收", href: "/recycle" },
+      { label: "店賽報名", href: "/tournaments" },
       { label: "關於我們", href: "/about" },
       { label: "送貨方式", href: "/shipping" },
       { label: "付款方式", href: "/payment" },
