@@ -7,6 +7,7 @@ import { STAFF_BOARD_LINKS } from "@/lib/tournament-board";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 interface Registration {
   id: string;
@@ -73,7 +74,7 @@ export default function AdminTournamentsPage() {
   };
 
   return (
-    <div className="p-8">
+    <div className="p-6 sm:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">店賽報名</h1>
@@ -82,7 +83,10 @@ export default function AdminTournamentsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={STAFF_BOARD_LINKS.live.href}
-            className={buttonVariants({ variant: "outline", className: "font-semibold" })}
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "border-foreground font-semibold",
+            )}
           >
             {STAFF_BOARD_LINKS.live.label}
           </Link>
