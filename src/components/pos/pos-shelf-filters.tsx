@@ -5,7 +5,14 @@ import styles from "@/components/pos/pos-sell.module.css";
 import { posChip, posKindLabel, posSelectClass } from "@/components/pos/pos-ui";
 import { usePublicTaxonomy } from "@/hooks/use-public-taxonomy";
 import { PRODUCT_TYPES } from "@/lib/constants";
-import { labelStockedChoices, type PosChoiceLabel } from "@/lib/pos-catalog-filter";
+import {
+  labelStockedChoices,
+  parsePosShelfPageSize,
+  POS_SHELF_PAGE_SIZES,
+  posShelfPageSizeLabel,
+  type PosChoiceLabel,
+  type PosShelfPageSize,
+} from "@/lib/pos-catalog-filter";
 import { compareRarityLabels } from "@/lib/rarity-order";
 import { cn } from "@/lib/utils";
 
@@ -65,17 +72,21 @@ export function PosShelfFilters({
   kind,
   setCode,
   rarityTier,
+  pageSize,
   onKind,
   onSetCode,
   onRarityTier,
+  onPageSize,
 }: {
   kind: string;
   setCode: string;
   rarityTier: string;
+  pageSize: PosShelfPageSize;
   /** Omit to lock the shelf to `kind` and hide the type chips. */
   onKind?: (value: string) => void;
   onSetCode: (value: string) => void;
   onRarityTier: (value: string) => void;
+  onPageSize: (value: PosShelfPageSize) => void;
 }) {
   const { series, rarities } = usePosTaxonomyChoices();
 
@@ -119,6 +130,18 @@ export function PosShelfFilters({
           {rarities.map((item) => (
             <option key={item.value} value={item.value}>
               {item.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="每頁數量"
+          value={pageSize}
+          onChange={(event) => onPageSize(parsePosShelfPageSize(event.target.value))}
+          className={posSelectClass()}
+        >
+          {POS_SHELF_PAGE_SIZES.map((size) => (
+            <option key={size} value={size}>
+              {posShelfPageSizeLabel(size)}
             </option>
           ))}
         </select>

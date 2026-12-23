@@ -23,7 +23,12 @@ import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
 import { formatPrice, formatStaffMoney } from "@/lib/format";
 import { CatalogBuybackOffer } from "@/components/pos/catalog-buyback-offer";
 import { buybackDayTotal, buybackPriceCopy, buybackProductTypeError } from "@/lib/pos-buyback";
-import { posShelfNeedsFullList } from "@/lib/pos-catalog-filter";
+import {
+  parsePosShelfPageSize,
+  POS_SHELF_DEFAULT_PAGE_SIZE,
+  posShelfNeedsFullList,
+  type PosShelfPageSize,
+} from "@/lib/pos-catalog-filter";
 import type { Buyback } from "@/lib/pos-shared";
 import type { CatalogSearchHit, ProductWithVariants } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -58,6 +63,7 @@ export function PosBuyback() {
   const [query, setQuery] = useState("");
   const [setCode, setSetCode] = useState("");
   const [rarityTier, setRarityTier] = useState("");
+  const [pageSize, setPageSize] = useState<PosShelfPageSize>(POS_SHELF_DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [complete, setComplete] = useState(true);
@@ -118,7 +124,7 @@ export function PosBuyback() {
             setCodes: setCode ? [setCode] : undefined,
             rarityTiers: rarityTier ? [rarityTier] : undefined,
           },
-          needsFullList ? { all: true } : { page, pageSize: 48 },
+          needsFullList ? { all: true } : { page, pageSize },
         );
         if (cancelled) return;
         setProducts((current) => (needsFullList || page === 1 ? data.products : [...current, ...data.products]));
@@ -140,7 +146,7 @@ export function PosBuyback() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, page, refreshKey, setCode, rarityTier, needsFullList]);
+  }, [query, searching, page, pageSize, refreshKey, setCode, rarityTier, needsFullList]);
 
   const selectedProduct = selection?.kind === "variant" ? selection.product : null;
   const selectedVariant =
@@ -293,12 +299,17 @@ export function PosBuyback() {
               kind={BUYBACK_KIND}
               setCode={setCode}
               rarityTier={rarityTier}
+              pageSize={pageSize}
               onSetCode={(value) => {
                 setSetCode(value);
                 setPage(1);
               }}
               onRarityTier={(value) => {
                 setRarityTier(value);
+                setPage(1);
+              }}
+              onPageSize={(value) => {
+                setPageSize(parsePosShelfPageSize(value));
                 setPage(1);
               }}
             />

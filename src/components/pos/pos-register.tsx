@@ -13,7 +13,12 @@ import { DEMO_PRODUCTS } from "@/lib/demo-products";
 import { DEMO_WRITE_DISCLAIMER, filterDemoCatalog } from "@/lib/demo-shop";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
 import { formatPrice } from "@/lib/format";
-import { posShelfNeedsFullList } from "@/lib/pos-catalog-filter";
+import {
+  parsePosShelfPageSize,
+  POS_SHELF_DEFAULT_PAGE_SIZE,
+  posShelfNeedsFullList,
+  type PosShelfPageSize,
+} from "@/lib/pos-catalog-filter";
 import { matchPosScan } from "@/lib/pos-scan";
 import {
   playPosCue,
@@ -85,6 +90,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
   const [setCode, setSetCode] = useState("");
   const [rarityTier, setRarityTier] = useState("");
   const [inStockOnly, setInStockOnly] = useState(true);
+  const [pageSize, setPageSize] = useState<PosShelfPageSize>(POS_SHELF_DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [matchCount, setMatchCount] = useState(0);
   const [complete, setComplete] = useState(true);
@@ -151,7 +157,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
   const searching = query.trim().length > 0;
   const needsFullList = posShelfNeedsFullList({ search: query, type: kind, setCode, rarityTier });
 
-  const demoCatalog = useMemo(
+  const demoFiltered = useMemo(
     () =>
       demo
         ? filterDemoCatalog({
@@ -164,9 +170,16 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
         : null,
     [demo, searching, query, kind, setCode, rarityTier, inStockOnly],
   );
+  const demoCatalog = demoFiltered
+    ? needsFullList
+      ? demoFiltered
+      : demoFiltered.slice(0, page * pageSize)
+    : null;
   const shelf = demoCatalog ?? products;
-  const shelfCount = demoCatalog ? demoCatalog.length : matchCount;
-  const shelfComplete = demoCatalog ? true : complete;
+  const shelfCount = demoFiltered ? demoFiltered.length : matchCount;
+  const shelfComplete = demoFiltered
+    ? needsFullList || page * pageSize >= demoFiltered.length
+    : complete;
   const shelfCatalog = demoCatalog ? [] : catalogCards;
   const shelfCatalogTotal = demoCatalog ? 0 : catalogTotal;
 
@@ -183,7 +196,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
             rarityTiers: rarityTier ? [rarityTier] : undefined,
             inStock: searching ? false : inStockOnly,
           },
-          needsFullList ? { all: true } : { page, pageSize: 48 },
+          needsFullList ? { all: true } : { page, pageSize },
         );
         if (cancelled) return;
         setProducts((current) =>
@@ -207,7 +220,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
       cancelled = true;
       window.clearTimeout(requestId);
     };
-  }, [demo, query, kind, setCode, rarityTier, inStockOnly, page, searching, needsFullList]);
+  }, [demo, query, kind, setCode, rarityTier, inStockOnly, page, pageSize, searching, needsFullList]);
 
   const subtotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
   const total = Math.max(0, subtotal - discount);
@@ -552,6 +565,7 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
               kind={kind}
               setCode={setCode}
               rarityTier={rarityTier}
+              pageSize={pageSize}
               onKind={(value) => {
                 setKind(value);
                 setPage(1);
@@ -562,6 +576,10 @@ export function PosRegister({ demo = false }: { demo?: boolean }) {
               }}
               onRarityTier={(value) => {
                 setRarityTier(value);
+                setPage(1);
+              }}
+              onPageSize={(value) => {
+                setPageSize(parsePosShelfPageSize(value));
                 setPage(1);
               }}
             />

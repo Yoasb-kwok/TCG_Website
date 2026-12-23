@@ -41,6 +41,11 @@ describe("storefront catalog query", () => {
     assert.deepEqual(productFiltersFromSearchParams(params).setCodes, ["M6a"]);
   });
 
+  it("accepts POS shelf page sizes of 50 and 100", () => {
+    assert.equal(productFiltersFromSearchParams(new URLSearchParams("pageSize=50")).pageSize, 50);
+    assert.equal(productFiltersFromSearchParams(new URLSearchParams("pageSize=100")).pageSize, 100);
+  });
+
   it("lets the in-page type replace a category still sitting in the URL", () => {
     const params = requestFor("type=SINGLE", {
       ...DEFAULT_STOREFRONT_FILTERS,
