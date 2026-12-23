@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDate, formatPrice } from "@/lib/format";
 import { STAFF_BOARD_LINKS } from "@/lib/tournament-board";
+import { splitTournamentsBySchedule } from "@/lib/tournament-schedule";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,6 +73,16 @@ export default function AdminTournamentsPage() {
       load();
     }
   };
+
+  const { upcoming, past } = splitTournamentsBySchedule(tournaments);
+  const renderTournament = (t: Tournament) => (
+    <TournamentRow
+      key={t.id}
+      t={t}
+      open={expanded === t.id}
+      onToggle={() => setExpanded(expanded === t.id ? null : t.id)}
+    />
+  );
 
   return (
     <div className="p-6 sm:p-8">
@@ -183,73 +194,105 @@ export default function AdminTournamentsPage() {
         </form>
       )}
 
-      <div className="mt-8 space-y-4">
-        {tournaments.map((t) => (
-          <div
-            key={t.id}
-            className="rounded-xl border border-border bg-card"
-          >
-            <div className="flex items-center justify-between gap-3 p-5">
-              <button
-                type="button"
-                onClick={() => setExpanded(expanded === t.id ? null : t.id)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <p className="font-semibold text-foreground">{t.title}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {formatDate(t.startsAt)} · {t.location} · {t.format}
+      {tournaments.length === 0 ? (
+        <p className="mt-8 py-12 text-center text-muted-foreground/80">
+          尚無賽事，點擊「新增賽事」建立
+        </p>
+      ) : (
+        [
+          { key: "upcoming", label: "即將舉行", list: upcoming, empty: "暫無即將舉行嘅賽事" },
+          { key: "past", label: "過往賽事", list: past, empty: "暫無過往賽事" },
+        ].map((section) => (
+          <section key={section.key} aria-labelledby={`tournaments-${section.key}`} className="mt-8">
+            <h2
+              id={`tournaments-${section.key}`}
+              className="flex items-baseline gap-2 text-lg font-bold text-foreground"
+            >
+              {section.label}
+              <span className="text-sm font-medium text-muted-foreground">
+                {section.list.length}
+              </span>
+            </h2>
+            <div className="mt-3 space-y-4">
+              {section.list.map(renderTournament)}
+              {section.list.length === 0 && (
+                <p className="rounded-xl border border-dashed border-border py-6 text-center text-sm text-muted-foreground/80">
+                  {section.empty}
                 </p>
-              </button>
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <p className="text-sm font-medium text-pink-400">
-                    {t._count.registrations} / {t.maxPlayers} 人
-                  </p>
-                  <p className="text-xs text-muted-foreground/80">
-                    {t.entryFee > 0 ? formatPrice(t.entryFee) : "免費"}
-                  </p>
-                </div>
-              </div>
+              )}
             </div>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
 
-            {expanded === t.id && (
-              <div className="border-t border-border px-5 pb-5">
-                {t.registrations.length === 0 ? (
-                  <p className="py-4 text-sm text-muted-foreground/80">暫無報名</p>
-                ) : (
-                  <table className="mt-4 w-full text-sm">
-                    <thead className="text-left text-muted-foreground">
-                      <tr>
-                        <th className="pb-2">選手</th>
-                        <th className="pb-2">電郵</th>
-                        <th className="pb-2">電話</th>
-                        <th className="pb-2">報名時間</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {t.registrations.map((r) => (
-                        <tr key={r.id} className="border-t border-border">
-                          <td className="py-2 text-foreground">{r.playerName}</td>
-                          <td className="py-2 text-muted-foreground">{r.email ?? "—"}</td>
-                          <td className="py-2 text-muted-foreground">{r.phone ?? "—"}</td>
-                          <td className="py-2 text-muted-foreground">
-                            {formatDate(r.createdAt)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-        {tournaments.length === 0 && (
-          <p className="py-12 text-center text-muted-foreground/80">
-            尚無賽事，點擊「新增賽事」建立
+function TournamentRow({
+  t,
+  open,
+  onToggle,
+}: {
+  t: Tournament;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card">
+      <div className="flex items-center justify-between gap-3 p-5">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="min-w-0 flex-1 text-left"
+        >
+          <p className="font-semibold text-foreground">{t.title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {formatDate(t.startsAt)} · {t.location} · {t.format}
           </p>
-        )}
+        </button>
+        <div className="flex items-center gap-4">
+          <div className="text-right">
+            <p className="text-sm font-medium text-pink-400">
+              {t._count.registrations} / {t.maxPlayers} 人
+            </p>
+            <p className="text-xs text-muted-foreground/80">
+              {t.entryFee > 0 ? formatPrice(t.entryFee) : "免費"}
+            </p>
+          </div>
+        </div>
       </div>
+
+      {open && (
+        <div className="border-t border-border px-5 pb-5">
+          {t.registrations.length === 0 ? (
+            <p className="py-4 text-sm text-muted-foreground/80">暫無報名</p>
+          ) : (
+            <table className="mt-4 w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="pb-2">選手</th>
+                  <th className="pb-2">電郵</th>
+                  <th className="pb-2">電話</th>
+                  <th className="pb-2">報名時間</th>
+                </tr>
+              </thead>
+              <tbody>
+                {t.registrations.map((r) => (
+                  <tr key={r.id} className="border-t border-border">
+                    <td className="py-2 text-foreground">{r.playerName}</td>
+                    <td className="py-2 text-muted-foreground">{r.email ?? "—"}</td>
+                    <td className="py-2 text-muted-foreground">{r.phone ?? "—"}</td>
+                    <td className="py-2 text-muted-foreground">
+                      {formatDate(r.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
     </div>
   );
 }
