@@ -54,6 +54,12 @@ export function UserMenu({ tone = "default" }: { tone?: "default" | "onDark" }) 
       >
         預購
       </Link>
+      <Link
+        href="/account/password"
+        className={onDark ? "text-[13px] whitespace-nowrap text-white transition hover:text-trtcg-gold" : "text-sm text-muted-foreground hover:text-foreground"}
+      >
+        改密碼
+      </Link>
       {isAdmin && (
         <Link
           href="/admin"

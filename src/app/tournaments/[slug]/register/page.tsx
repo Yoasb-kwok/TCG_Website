@@ -4,9 +4,9 @@ import { Calendar, CalendarClock, MapPin, Users } from "lucide-react";
 import { GoogleCalendarLink } from "@/components/tournaments/google-calendar-link";
 import { RegistrantNames } from "@/components/tournaments/registrant-names";
 import { RegistrationForm } from "@/components/tournaments/registration-form";
-import { TournamentCustomerActions } from "@/components/tournaments/customer-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatPrice } from "@/lib/format";
+import { isDatabaseConfigured } from "@/lib/prisma";
 import { loadPublicTournamentView } from "@/lib/public-tournament-view";
 import { cancelRegistrationRefusal } from "@/lib/tournament-registrations";
 import { decodeRouteSlug, registrationClosedLabel } from "@/lib/registration-input";
@@ -22,8 +22,16 @@ export const metadata = {
 export default async function TournamentRegisterPage({ params }: PageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteSlug(rawSlug);
-  const { tournaments, namesBySlug, registeredSlugs, ownedSlugs, accountEmail, accountName } =
-    await loadPublicTournamentView();
+  const {
+    tournaments,
+    namesBySlug,
+    registeredSlugs,
+    ownedSlugs,
+    accountEmail,
+    accountName,
+    isMember,
+    isStaff,
+  } = await loadPublicTournamentView();
   const tournament = tournaments.find((item) => item.slug === slug);
 
   if (!tournament) notFound();
@@ -83,30 +91,22 @@ export default async function TournamentRegisterPage({ params }: PageProps) {
         </CardContent>
       </Card>
 
-      {signedUp ? (
-        <div className="mt-8">
-          <TournamentCustomerActions
-            slug={tournament.slug}
-            canRegister={false}
-            signedUp
-            canCancel={
-              ownedSlugs.has(tournament.slug) &&
-              cancelRegistrationRefusal(tournament.status) === null
-            }
-            closedLabel={closedLabel}
-          />
-        </div>
-      ) : (
-        <RegistrationForm
-          slug={tournament.slug}
-          title={tournament.title}
-          startsAt={tournament.startsAt}
-          location={tournament.location}
-          closedLabel={closedLabel}
-          accountEmail={accountEmail}
-          accountName={accountName}
-        />
-      )}
+      <RegistrationForm
+        slug={tournament.slug}
+        title={tournament.title}
+        startsAt={tournament.startsAt}
+        location={tournament.location}
+        closedLabel={closedLabel}
+        accountEmail={accountEmail}
+        accountName={accountName}
+        isMember={isMember}
+        isStaff={isStaff}
+        otpRequired={isDatabaseConfigured()}
+        signedUp={signedUp}
+        canCancel={
+          ownedSlugs.has(tournament.slug) && cancelRegistrationRefusal(tournament.status) === null
+        }
+      />
     </div>
   );
 }

@@ -146,6 +146,25 @@ model User {
   @@index([pokemonId])
 }
 
+enum EmailOtpPurpose {
+  MEMBER_SIGNUP
+  TOURNAMENT_SIGNUP
+}
+
+/// 電郵一次性驗證碼。只存雜湊，不存明碼；最新一筆未使用且未過期的才有效。
+model EmailOtp {
+  id         String          @id @default(uuid())
+  email      String
+  purpose    EmailOtpPurpose
+  codeHash   String
+  attempts   Int             @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@index([email, purpose, createdAt])
+}
+
 model Product {
   id             String        @id @default(uuid())
   name           String

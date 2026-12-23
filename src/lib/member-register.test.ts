@@ -5,6 +5,8 @@ import { parseMemberRegistration } from "./member-register";
 const base = {
   email: "Player@Example.com",
   password: "secret1",
+  confirmPassword: "secret1",
+  otp: " 123456 ",
   name: " 陳大文 ",
   phone: "+852 9123-4567",
   pokemonId: " 1234-5678 ",
@@ -17,6 +19,7 @@ test("parseMemberRegistration accepts phone and Pokémon ID with the existing em
   assert.deepEqual(parsed.value, {
     email: "player@example.com",
     password: "secret1",
+    otp: "123456",
     name: "陳大文",
     phone: "91234567",
     pokemonId: "1234-5678",
@@ -88,4 +91,29 @@ test("parseMemberRegistration rejects a non-string phone or Pokémon ID", () => 
   const parsed = parseMemberRegistration({ ...base, pokemonId: 12345678 });
   assert.equal(parsed.ok, false);
   if (!parsed.ok) assert.equal(parsed.error, "資料格式不正確");
+});
+
+test("parseMemberRegistration requires the confirm password to match", () => {
+  const missing = parseMemberRegistration({ ...base, confirmPassword: "" });
+  assert.equal(missing.ok, false);
+  if (!missing.ok) assert.equal(missing.fields.confirmPassword, "請再次輸入密碼");
+
+  const mismatch = parseMemberRegistration({ ...base, confirmPassword: "secret2" });
+  assert.equal(mismatch.ok, false);
+  if (!mismatch.ok) {
+    assert.equal(mismatch.error, "兩次輸入的密碼不一致");
+    assert.equal(mismatch.fields.confirmPassword, "兩次輸入的密碼不一致");
+  }
+});
+
+test("parseMemberRegistration requires a 6-digit email code", () => {
+  const missing = parseMemberRegistration({ ...base, otp: "" });
+  assert.equal(missing.ok, false);
+  if (!missing.ok) assert.equal(missing.fields.otp, "請輸入電郵驗證碼");
+
+  for (const otp of ["12345", "1234567", "12a456"]) {
+    const bad = parseMemberRegistration({ ...base, otp });
+    assert.equal(bad.ok, false);
+    if (!bad.ok) assert.equal(bad.fields.otp, "驗證碼必須為 6 位數字");
+  }
 });

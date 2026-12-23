@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
-import { customerPrefill, isStaffAccount } from "@/lib/customer-prefill";
+import { customerPrefill, isCustomerAccount, isStaffAccount } from "@/lib/customer-prefill";
 import {
   SIGNUP_COOKIE,
   listPublicTournaments,
@@ -46,5 +46,7 @@ export const loadPublicTournamentView = cache(async () => {
     accountEmail,
     accountName: prefill.name,
     isAdmin: session?.user?.role === "ADMIN",
+    isMember: isCustomerAccount(session?.user),
+    isStaff: staff,
   };
 });
