@@ -3,19 +3,38 @@ import { describe, it } from "node:test";
 import {
   inventoryNeedsFullList,
   labelStockedChoices,
+  parsePosShelfPageSize,
+  POS_SHELF_DEFAULT_PAGE_SIZE,
+  POS_SHELF_PAGE_SIZES,
   posShelfNeedsFullList,
+  posShelfPageSizeLabel,
   stockedFacets,
 } from "./pos-catalog-filter";
 import { compareRarityLabels } from "./rarity-order";
 
 describe("pos shelf filters", () => {
-  it("pages 單卡 until a series, rarity, search, or other type narrows it", () => {
+  it("pages the shelf, including a series or rarity, and loads every match only for a search", () => {
     assert.equal(posShelfNeedsFullList({ search: "", type: "", setCode: "", rarityTier: "" }), false);
     assert.equal(posShelfNeedsFullList({ search: "", type: "SINGLE", setCode: "", rarityTier: "" }), false);
-    assert.equal(posShelfNeedsFullList({ search: "", type: "SINGLE", setCode: "M3", rarityTier: "" }), true);
-    assert.equal(posShelfNeedsFullList({ search: "", type: "", setCode: "", rarityTier: "RR" }), true);
+    assert.equal(posShelfNeedsFullList({ search: "", type: "SINGLE", setCode: "M3", rarityTier: "" }), false);
+    assert.equal(posShelfNeedsFullList({ search: "", type: "", setCode: "", rarityTier: "RR" }), false);
     assert.equal(posShelfNeedsFullList({ search: "噴火龍", type: "", setCode: "", rarityTier: "" }), true);
-    assert.equal(posShelfNeedsFullList({ search: "", type: "SEALED_BOX", setCode: "", rarityTier: "" }), true);
+    assert.equal(posShelfNeedsFullList({ search: "  ", type: "SINGLE", setCode: "M1L", rarityTier: "" }), false);
+    assert.equal(posShelfNeedsFullList({ search: "", type: "SEALED_BOX", setCode: "", rarityTier: "" }), false);
+  });
+
+  it("offers 50 or 100 cards per page and labels the pill", () => {
+    assert.deepEqual([...POS_SHELF_PAGE_SIZES], [50, 100]);
+    assert.equal(POS_SHELF_DEFAULT_PAGE_SIZE, 50);
+    assert.equal(parsePosShelfPageSize("50"), 50);
+    assert.equal(parsePosShelfPageSize(100), 100);
+    assert.equal(parsePosShelfPageSize("100"), 100);
+    assert.equal(parsePosShelfPageSize("48"), 50);
+    assert.equal(parsePosShelfPageSize("24"), 50);
+    assert.equal(parsePosShelfPageSize(""), 50);
+    assert.equal(parsePosShelfPageSize(null), 50);
+    assert.equal(posShelfPageSizeLabel(50), "每頁 50 個");
+    assert.equal(posShelfPageSizeLabel(100), "每頁 100 個");
   });
 });
 

@@ -1,7 +1,20 @@
+export const POS_SHELF_PAGE_SIZES = [50, 100] as const;
+export type PosShelfPageSize = (typeof POS_SHELF_PAGE_SIZES)[number];
+export const POS_SHELF_DEFAULT_PAGE_SIZE: PosShelfPageSize = 50;
+
+/** Only 50 and 100 are offered. Anything else falls back to 50. */
+export function parsePosShelfPageSize(value: string | number | null | undefined): PosShelfPageSize {
+  return Number(value) === 100 ? 100 : POS_SHELF_DEFAULT_PAGE_SIZE;
+}
+
+export function posShelfPageSizeLabel(size: PosShelfPageSize): string {
+  return `每頁 ${size} 個`;
+}
+
 /**
- * Cashier and buyback share this. Search, a series, a rarity, or a non-single
- * type loads the whole match. 單卡 alone stays paged, because that set is the
- * whole singles catalog and is what the series dropdown is for.
+ * Cashier and buyback share this. A search still loads the whole match so a
+ * named card is not left on a later page. Series, rarity, type, and the
+ * unfiltered shelf stay paged, and the cashier picks 50 or 100 per page.
  */
 export function posShelfNeedsFullList(input: {
   search: string;
@@ -9,10 +22,7 @@ export function posShelfNeedsFullList(input: {
   setCode: string;
   rarityTier: string;
 }): boolean {
-  const searching = input.search.trim().length > 0;
-  const seriesOrRarity = input.setCode !== "" || input.rarityTier !== "";
-  const narrowType = input.type !== "" && input.type !== "SINGLE";
-  return searching || seriesOrRarity || narrowType;
+  return input.search.trim().length > 0;
 }
 
 export interface PosChoiceLabel {

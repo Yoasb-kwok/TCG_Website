@@ -21,7 +21,14 @@ import {
 } from "@/components/pos/pos-ui";
 import { PRODUCT_TYPES } from "@/lib/constants";
 import { fetchCatalogProducts } from "@/lib/fetch-catalog-products";
-import { inventoryNeedsFullList } from "@/lib/pos-catalog-filter";
+import {
+  inventoryNeedsFullList,
+  parsePosShelfPageSize,
+  POS_SHELF_DEFAULT_PAGE_SIZE,
+  POS_SHELF_PAGE_SIZES,
+  posShelfPageSizeLabel,
+  type PosShelfPageSize,
+} from "@/lib/pos-catalog-filter";
 import { formatPrice } from "@/lib/format";
 import type { LotView } from "@/lib/inventory/store";
 import { formatLotCost, lotDetail, lotReceivedDate, sortLotsNewestFirst } from "@/lib/pos-lot-view";
@@ -82,6 +89,7 @@ export function PosReceiving() {
   const [setCode, setSetCode] = useState("");
   const [rarityTier, setRarityTier] = useState("");
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
+  const [pageSize, setPageSize] = useState<PosShelfPageSize>(POS_SHELF_DEFAULT_PAGE_SIZE);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [complete, setComplete] = useState(true);
@@ -186,7 +194,7 @@ export function PosReceiving() {
             rarityTiers: rarityTier ? [rarityTier] : undefined,
             sort,
           },
-          needsFullList ? { all: true } : { page, pageSize: 48 },
+          needsFullList ? { all: true } : { page, pageSize },
         );
         if (cancelled) return;
         setProducts((current) =>
@@ -210,7 +218,7 @@ export function PosReceiving() {
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, searching, sort, kind, setCode, rarityTier, page, needsFullList, refreshKey]);
+  }, [query, searching, sort, kind, setCode, rarityTier, page, pageSize, needsFullList, refreshKey]);
 
   const selected =
     products.find((product) => product.variants.some((entry) => entry.id === selectedVariantId)) ?? null;
@@ -447,6 +455,21 @@ export function PosReceiving() {
                 {rarities.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="每頁數量"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(parsePosShelfPageSize(event.target.value));
+                  setPage(1);
+                }}
+                className={posSelectClass()}
+              >
+                {POS_SHELF_PAGE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {posShelfPageSizeLabel(size)}
                   </option>
                 ))}
               </select>
