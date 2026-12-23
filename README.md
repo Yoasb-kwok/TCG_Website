@@ -71,6 +71,17 @@ npm run db:seed
    - `STRIPE_WEBHOOK_SECRET`（webhook 端點：`/api/webhooks/stripe`）
 3. 庫存會在 webhook `checkout.session.completed` 確認後才扣減
 
+## 電郵驗證碼
+
+會員註冊與首次店賽報名會寄出 6 位數字驗證碼。請在環境變數設定：
+
+- `RESEND_API_KEY`：Resend API 金鑰
+- `EMAIL_FROM`：已驗證網域的寄件人，例如 `Your Shop <noreply@your-verified-domain>`
+
+各店使用自己的網域，程式不會寫死任何寄件網域。缺少任一項時，發送驗證碼會回傳清楚的錯誤，不會假裝成功。
+
+首次以訪客身份報名店賽並完成電郵驗證後，系統會建立會員帳戶，並把一次性密碼寄到該電郵。請登入後到 `/account/password` 更改密碼。
+
 ## 主要功能
 
 | 功能 | 路徑 |

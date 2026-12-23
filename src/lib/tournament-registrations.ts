@@ -475,6 +475,14 @@ export async function registerForTournament(
   }
 }
 
+/** Tournament details for a signup confirmation email. Null when the event is gone. */
+export async function findTournamentForRegistration(
+  slug: string,
+  access = defaultAccess(),
+): Promise<TournamentItem | null> {
+  return access.findForRegistration(slug);
+}
+
 export async function listRegistrationRosters(
   access = defaultAccess(),
   env: RuntimeEnv = process.env,

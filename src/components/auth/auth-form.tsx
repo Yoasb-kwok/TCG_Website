@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EmailOtpField } from "@/components/auth/email-otp-field";
 import { FORM_FIELD_INPUT_CLASS } from "@/lib/search-bar-styles";
 import { SITE_BRAND } from "@/lib/constants";
 import { parseMemberRegistration, type MemberField } from "@/lib/member-register";
@@ -34,6 +35,8 @@ export function AuthForm() {
   const [tab, setTab] = useState<Tab>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [otp, setOtp] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pokemonId, setPokemonId] = useState("");
@@ -89,6 +92,8 @@ export function AuthForm() {
     const parsed = parseMemberRegistration({
       email,
       password,
+      confirmPassword,
+      otp,
       name,
       phone,
       pokemonId,
@@ -107,15 +112,19 @@ export function AuthForm() {
       body: JSON.stringify({
         email: parsed.value.email,
         password: parsed.value.password,
+        confirmPassword,
+        otp: parsed.value.otp,
         name: parsed.value.name ?? undefined,
         phone: parsed.value.phone,
         pokemonId: parsed.value.pokemonId,
       }),
     });
 
-    const data = (await res.json()) as { error?: string };
+    const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
 
     if (!res.ok) {
+      if (data.code?.startsWith("OTP_") && data.error) setFieldErrors({ otp: data.error });
+      else if (data.code === "ACCOUNT_EXISTS" && data.error) setFieldErrors({ email: data.error });
       setError(data.error ?? "註冊失敗");
       setLoading(false);
       return;
@@ -222,8 +231,25 @@ export function AuthForm() {
             className={FORM_FIELD_INPUT_CLASS}
             required
             autoComplete="email"
+            aria-invalid={tab === "register" && Boolean(fieldErrors.email)}
           />
+          {tab === "register" && fieldErrors.email && (
+            <p className="text-xs text-red-500">{fieldErrors.email}</p>
+          )}
         </div>
+
+        {tab === "register" && (
+          <EmailOtpField
+            id="email-otp"
+            email={email}
+            purpose="signup"
+            code={otp}
+            onCodeChange={setOtp}
+            fieldError={fieldErrors.otp}
+            inputClassName={FORM_FIELD_INPUT_CLASS}
+            buttonClassName="h-auto min-h-10 rounded-[10px]"
+          />
+        )}
 
         <div className="space-y-2">
           <Label htmlFor="password">密碼</Label>
@@ -240,7 +266,31 @@ export function AuthForm() {
           {tab === "register" && (
             <p className="text-xs text-muted-foreground">至少 6 個字元</p>
           )}
+          {tab === "register" && fieldErrors.password && (
+            <p className="text-xs text-red-500">{fieldErrors.password}</p>
+          )}
         </div>
+
+        {tab === "register" && (
+          <div className="space-y-2">
+            <Label htmlFor="confirm-password">
+              確認密碼 <span className="text-red-500">*</span>
+            </Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className={FORM_FIELD_INPUT_CLASS}
+              autoComplete="new-password"
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              required
+            />
+            {fieldErrors.confirmPassword && (
+              <p className="text-xs text-red-500">{fieldErrors.confirmPassword}</p>
+            )}
+          </div>
+        )}
 
         {tab === "register" && (
           <div className="space-y-2">
