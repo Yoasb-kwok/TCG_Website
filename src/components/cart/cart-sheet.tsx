@@ -26,6 +26,7 @@ import {
   type ShippingMethod,
 } from "@/lib/checkout";
 import { demoCtaClass } from "@/components/demo/demo-look";
+import { customerPrefill } from "@/lib/customer-prefill";
 import { DEMO_STORE_PATH } from "@/lib/demo-paths";
 import { formatPrice } from "@/lib/format";
 import {
@@ -50,7 +51,7 @@ export function CartSheet({ demo = false }: { demo?: boolean }) {
   } = useCart();
   const { data: session } = useSession();
   const [emailOverride, setEmailOverride] = useState<string | null>(null);
-  const email = emailOverride ?? session?.user?.email ?? "";
+  const email = emailOverride ?? customerPrefill(session?.user).email ?? "";
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("PREPAID");
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentChoice>("STRIPE");
   const [loading, setLoading] = useState(false);
