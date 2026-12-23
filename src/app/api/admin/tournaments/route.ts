@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth-server";
 import { DEMO_TOURNAMENTS } from "@/lib/demo-products";
 import { getPrisma, isDatabaseConfigured } from "@/lib/prisma";
 import { listRegistrationRosters } from "@/lib/tournament-registrations";
+import { isTournamentStatus, parseTournamentInput } from "@/lib/admin-tournaments";
 
 function slugify(title: string): string {
   return `${title}-${Date.now().toString(36)}`
@@ -25,6 +26,7 @@ export async function GET() {
         id: tournament.id,
         title: tournament.title,
         slug: tournament.slug,
+        game: null,
         format: tournament.format,
         maxPlayers: tournament.maxPlayers,
         entryFee: tournament.entryFee,
@@ -63,21 +65,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "請先設定 DATABASE_URL" }, { status: 503 });
   }
 
-  const body = await request.json();
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const parsed = parseTournamentInput(body);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const tournament = await getPrisma().tournament.create({
     data: {
-      title: body.title,
-      slug: slugify(body.title),
-      description: body.description,
-      format: body.format ?? "Standard",
-      maxPlayers: body.maxPlayers ?? 32,
-      entryFee: body.entryFee ?? 0,
-      prizePool: body.prizePool,
-      location: body.location ?? "旺角店",
-      startsAt: new Date(body.startsAt),
-      registrationDeadline: new Date(body.registrationDeadline),
-      status: body.status ?? "OPEN",
+      ...parsed.data,
+      slug: slugify(parsed.data.title),
+      status: isTournamentStatus(body?.status) ? body.status : "OPEN",
     },
   });
 
