@@ -40,7 +40,7 @@ test("parse orders carousel slides first, then tiles top to bottom", () => {
 test("parse rejects unsafe or incomplete rows", () => {
   const cases: [unknown, RegExp][] = [
     [undefined, /缺少/],
-    [[{ ...hero, href: "javascript:alert(1)" }], /跳轉連結/],
+    [[{ ...hero, href: "javascript:alert(1)" }], /點擊後前往/],
     [[{ ...hero, image: "" }], /圖片/],
     [[{ ...hero, image: "data:image/svg+xml;base64,PHN2Zz4=" }], /圖片網址/],
     [[{ ...hero, showOverlay: true, title: "  " }], /標題/],

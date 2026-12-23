@@ -6,7 +6,7 @@ import { BannerOverlay } from "@/components/home/home-hero";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { LATEST_LISTING_HREF } from "@/lib/constants";
+import { DestinationPicker, useStorefrontGameOptions } from "@/components/admin/destination-picker";
 import { parseHomeBannersInput } from "@/lib/home-banner-input";
 import {
   BANNER_SLOT_LABELS,
@@ -20,6 +20,7 @@ import {
   type TileSlot,
 } from "@/lib/home-hero";
 import { readUploadResponse } from "@/lib/image-upload";
+import type { StorefrontGameTheme } from "@/lib/storefront-games";
 import { cn } from "@/lib/utils";
 
 interface BannerDraft {
@@ -33,16 +34,6 @@ interface BannerDraft {
 }
 
 type TileDrafts = Record<TileSlot, BannerDraft>;
-
-const LINK_PRESETS = [
-  { label: "最新上架", href: LATEST_LISTING_HREF },
-  { label: "全部商品", href: "/products" },
-  { label: "單卡", href: "/products?game=pokemon&type=SINGLE" },
-  { label: "週邊配件", href: "/products?game=pokemon&type=ACCESSORY" },
-  { label: "單卡回收", href: "/recycle" },
-  { label: "店賽", href: "/tournaments" },
-  { label: "關於我們", href: "/about" },
-] as const;
 
 function newKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -148,12 +139,14 @@ function BannerFields({
   onChange,
   onUpload,
   idPrefix,
+  games,
 }: {
   draft: BannerDraft;
   slot: BannerSlot;
   onChange: (patch: Partial<BannerDraft>) => void;
   onUpload: (file: File) => Promise<void>;
   idPrefix: string;
+  games: readonly StorefrontGameTheme[];
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -207,32 +200,13 @@ function BannerFields({
           />
         </label>
 
-        <div className="space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">跳轉連結</span>
-          <Input
-            value={draft.href}
-            onValueChange={(value) => onChange({ href: value })}
-            placeholder="/products?listing=latest 或 https://…（留空則不可點擊）"
-            aria-label="跳轉連結"
-          />
-          <div className="flex flex-wrap gap-1 pt-1">
-            {LINK_PRESETS.map((preset) => (
-              <button
-                key={preset.href}
-                type="button"
-                onClick={() => onChange({ href: preset.href })}
-                className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11px] transition",
-                  draft.href.trim() === preset.href
-                    ? "border-pink-500 text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <DestinationPicker
+          value={draft.href}
+          onChange={(href) => onChange({ href })}
+          games={games}
+          emptyLabel="不設連結（圖片不可點擊）"
+          allowExternal
+        />
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <label className="flex items-center gap-2 text-sm">
@@ -274,6 +248,7 @@ function BannerFields({
 }
 
 export function HomeBannerEditor() {
+  const games = useStorefrontGameOptions();
   const [slides, setSlides] = useState<BannerDraft[]>([]);
   const [tiles, setTiles] = useState<TileDrafts | null>(null);
   const [usingDefaults, setUsingDefaults] = useState(false);
@@ -432,6 +407,7 @@ export function HomeBannerEditor() {
               draft={slide}
               slot={HERO_SLOT}
               idPrefix={`hero-${index + 1}`}
+              games={games}
               onChange={(patch) => patchSlide(slide.key, patch)}
               onUpload={async (file) => {
                 const url = await uploadImage(file);
@@ -469,6 +445,7 @@ export function HomeBannerEditor() {
                 draft={tile}
                 slot={slot}
                 idPrefix={slot}
+                games={games}
                 onChange={(patch) => patchTile(slot, patch)}
                 onUpload={async (file) => {
                   const url = await uploadImage(file);

@@ -6,6 +6,7 @@ import {
   defaultStorefrontGames,
   findGameTheme,
   gameThemeHref,
+  generateGameSlug,
   parseStorefrontGames,
   pinnedGameThemes,
   shopGameThemes,
@@ -125,4 +126,19 @@ test("a stored row that no longer passes the rules falls back to the starting li
   assert.deepEqual(storedStorefrontGames({ games: [] }), []);
   assert.deepEqual(storedStorefrontGames(null), defaultStorefrontGames());
   assert.deepEqual(storedStorefrontGames({ games: "nope" }), defaultStorefrontGames());
+});
+
+test("new game themes get a unique URL-safe code without the merchant typing one", () => {
+  assert.equal(generateGameSlug("海賊王", "ONE PIECE Card Game", ["pokemon"]), "one-piece");
+  assert.equal(generateGameSlug("海賊王", "ONE PIECE Card Game", ["pokemon", "one-piece"]), "one-piece-card-game");
+  assert.equal(generateGameSlug("寶可夢", "", []), "pokemon");
+  assert.equal(generateGameSlug("Pokémon 卡", "", ["pokemon"]), "pokemon-2");
+  assert.equal(generateGameSlug("遊戲王", "", ["pokemon"]), "game");
+  assert.equal(generateGameSlug("遊戲王", "", ["game", "game-2"]), "game-3");
+  const long = generateGameSlug("x", "a".repeat(60), ["a".repeat(40)]);
+  assert.equal(long, `${"a".repeat(38)}-2`);
+  for (const slug of [long, generateGameSlug("Ω!", "", [])]) {
+    const parsed = parseStorefrontGames([{ slug, label: "測試", visible: true }]);
+    assert.equal(parsed.ok, true, slug);
+  }
 });
