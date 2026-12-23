@@ -12,7 +12,7 @@ describe("storefront header nav", () => {
     const items = visibleHeaderNav();
     assert.deepEqual(
       items.map((item) => item.label),
-      ["寶可夢", "商品", "最新預訂", "會員計劃", "活動消息", "卡牌服務"],
+      ["寶可夢", "商品", "最新預訂", "會員計劃", "活動消息", "店鋪服務"],
     );
     const pokemon = items.find((item) => item.game === "pokemon");
     assert.equal(pokemon?.href, "/products?game=pokemon");
@@ -56,7 +56,7 @@ describe("storefront header nav", () => {
     });
     assert.deepEqual(
       items.map((item) => item.label),
-      ["寶可夢", "海賊王", "商品", "最新預訂", "會員計劃", "活動消息", "卡牌服務"],
+      ["寶可夢", "海賊王", "商品", "最新預訂", "會員計劃", "活動消息", "店鋪服務"],
     );
     assert.equal(items[1]?.comingSoon, true);
     assert.equal(items[1]?.children, undefined);
@@ -74,11 +74,11 @@ describe("storefront header nav", () => {
     const hidden = defaultStorefrontGames().map((game) => ({ ...game, visible: false, pinned: false }));
     assert.deepEqual(
       visibleHeaderNav({ games: hidden }).map((item) => item.label),
-      ["商品", "最新預訂", "會員計劃", "活動消息", "卡牌服務"],
+      ["商品", "最新預訂", "會員計劃", "活動消息", "店鋪服務"],
     );
     assert.deepEqual(
       visibleHeaderNav({ games: [] }).map((item) => item.label),
-      ["商品", "最新預訂", "會員計劃", "活動消息", "卡牌服務"],
+      ["商品", "最新預訂", "會員計劃", "活動消息", "店鋪服務"],
     );
   });
 
@@ -98,7 +98,7 @@ describe("storefront header nav", () => {
     assert.equal(headerNavItemCurrent(events, { pathname: "/products", game: "", latest: false }), false);
   });
 
-  it("highlights 卡牌服務 on the public tournaments page", () => {
+  it("highlights 店鋪服務 on the public tournaments page", () => {
     const services = visibleHeaderNav().find((item) => item.id === "services");
     assert.ok(services);
     assert.equal(headerNavItemCurrent(services, { pathname: "/tournaments", game: "", latest: false }), true);

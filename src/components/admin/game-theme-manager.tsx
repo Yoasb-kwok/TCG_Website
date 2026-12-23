@@ -234,7 +234,7 @@ export function GameThemeManager() {
               <span className="ml-1 text-xs font-normal text-white/70">▾ {shopGames.map((game) => game.label).join("、")}</span>
             ) : null}
           </span>
-          <span className="text-white/60">最新預訂 · 會員計劃 · 活動消息 · 卡牌服務</span>
+          <span className="text-white/60">最新預訂 · 會員計劃 · 活動消息 · 店鋪服務</span>
         </div>
       </section>
 

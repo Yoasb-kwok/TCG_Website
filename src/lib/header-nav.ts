@@ -34,7 +34,7 @@ export const HEADER_NAV_TAIL: readonly HeaderNavItem[] = [
   { id: "events", label: EVENT_NEWS_LABEL, href: EVENT_NEWS_HREF },
   {
     id: "services",
-    label: "卡牌服務",
+    label: "店鋪服務",
     children: [
       { label: "單卡回收", href: "/recycle" },
       { label: "店賽報名", href: "/tournaments" },
