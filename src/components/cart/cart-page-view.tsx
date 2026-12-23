@@ -14,6 +14,7 @@ import {
   SHIPPING_METHOD_LABELS,
   type ShippingMethod,
 } from "@/lib/checkout";
+import { customerPrefill } from "@/lib/customer-prefill";
 import { formatPrice, formatStaffMoney } from "@/lib/format";
 import {
   EARN_RULE_COPY,
@@ -35,7 +36,7 @@ export function CartPageView() {
   const { items, itemCount, subtotal, updateQuantity, removeItem, clearCart } = useCart();
   const { data: session } = useSession();
   const [email, setEmail] = useState<string | null>(null);
-  const emailValue = email ?? session?.user?.email ?? "";
+  const emailValue = email ?? customerPrefill(session?.user).email ?? "";
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("PICKUP");
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentChoice>("STRIPE");
   const [loading, setLoading] = useState(false);

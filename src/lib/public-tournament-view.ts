@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
+import { customerPrefill, isStaffAccount } from "@/lib/customer-prefill";
 import {
   SIGNUP_COOKIE,
   listPublicTournaments,
@@ -21,13 +22,18 @@ export const loadPublicTournamentView = cache(async () => {
   const namesBySlug = new Map(
     rosters.map((roster) => [roster.slug, roster.registrations.map((row) => row.playerName)]),
   );
-  const accountUserId = session?.user?.id ?? null;
-  const accountEmail = session?.user?.email ?? null;
-  const registeredSlugs = viewerRegisteredSlugs(rosters, {
-    email: accountEmail,
-    userId: accountUserId,
-    signedSlugs: parseSignupCookie(cookieStore.get(SIGNUP_COOKIE)?.value),
-  });
+  const staff = isStaffAccount(session?.user);
+  const prefill = customerPrefill(session?.user);
+  const accountUserId = staff ? null : (session?.user?.id ?? null);
+  const accountEmail = prefill.email;
+  // Staff register walk-in players here, so their own account never counts as "already signed up".
+  const registeredSlugs = staff
+    ? new Set<string>()
+    : viewerRegisteredSlugs(rosters, {
+        email: accountEmail,
+        userId: accountUserId,
+        signedSlugs: parseSignupCookie(cookieStore.get(SIGNUP_COOKIE)?.value),
+      });
   const ownedSlugs =
     accountUserId && accountEmail
       ? viewerOwnedSlugs(rosters, { email: accountEmail, userId: accountUserId })
@@ -38,7 +44,7 @@ export const loadPublicTournamentView = cache(async () => {
     registeredSlugs,
     ownedSlugs,
     accountEmail,
-    accountName: session?.user?.name ?? null,
+    accountName: prefill.name,
     isAdmin: session?.user?.role === "ADMIN",
   };
 });

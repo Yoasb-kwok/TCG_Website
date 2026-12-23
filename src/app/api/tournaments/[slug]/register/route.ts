@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { isStaffAccount } from "@/lib/customer-prefill";
 import { decodeRouteSlug } from "@/lib/registration-input";
 import {
   SIGNUP_COOKIE,
@@ -30,14 +31,23 @@ async function signedInOwner(): Promise<CancelOwner | null> {
   return { userId, email };
 }
 
+/** Staff entering a walk-in player must not link that entry to the staff account. */
+async function registeringCustomer(): Promise<{ owner: CancelOwner | null; staff: boolean }> {
+  const session = await auth();
+  if (isStaffAccount(session?.user)) return { owner: null, staff: true };
+  const userId = session?.user?.id?.trim();
+  const email = session?.user?.email?.trim();
+  return { owner: userId && email ? { userId, email } : null, staff: false };
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug: rawSlug } = await params;
   const slug = decodeRouteSlug(rawSlug);
-  const [owner, body] = await Promise.all([
-    signedInOwner(),
+  const [{ owner, staff }, body] = await Promise.all([
+    registeringCustomer(),
     request.json().catch(() => null) as Promise<{
       playerName?: string;
       email?: string;
@@ -73,9 +83,11 @@ export async function POST(
     },
     { status: 201 },
   );
-  response.cookies.set(
-    signupCookie(serializeSignupCookie(request.cookies.get(SIGNUP_COOKIE)?.value, slug)),
-  );
+  if (!staff) {
+    response.cookies.set(
+      signupCookie(serializeSignupCookie(request.cookies.get(SIGNUP_COOKIE)?.value, slug)),
+    );
+  }
   return response;
 }
 
