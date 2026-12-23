@@ -462,6 +462,8 @@ model Tournament {
   title        String
   slug         String                   @unique
   description  String?
+  /// 遊戲主題代碼（storefront-games 的 slug），例如 pokemon。NULL 表示未指定。
+  game         String?
   format       String
   maxPlayers   Int
   entryFee     Float                    @default(0)
