@@ -1,3 +1,4 @@
+import { homeContainer } from "@/components/home/home-layout";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { loadPublicTournamentView } from "@/lib/public-tournament-view";
 import { cancelRegistrationRefusal } from "@/lib/tournament-registrations";
@@ -11,7 +12,7 @@ export default async function TournamentsPage() {
     await loadPublicTournamentView();
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12 lg:px-6">
+    <div className={`${homeContainer} py-12`}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">店賽日程</h1>
